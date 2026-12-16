@@ -10400,6 +10400,197 @@
           }
         }
       }
+
+      @media screen {
+        /* Metadata and library share a ruled list and field treatment. */
+        html[data-design] #sidebar {
+          background: var(--stock) !important;
+          border-color: var(--rule) !important;
+          box-shadow: none !important;
+          backdrop-filter: none;
+          scrollbar-color: var(--rule) transparent;
+        }
+
+        html[data-design] #sidebar:not(.collapsed) { padding-top: 60px !important; }
+        #sidebar .sidebar-title {
+          color: var(--ink) !important;
+          font: 650 1.4rem/1.4 var(--book) !important;
+          letter-spacing: .025em;
+          padding-bottom: 12px;
+          border-bottom: 3px double var(--ink);
+        }
+        #sidebar .sidebar-title::after { content: none; }
+
+        #sidebar .form-group,
+        #settings-panel .settings-row-block,
+        #shortcut-panel .guide-section {
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          background: transparent !important;
+          padding-inline: 0;
+        }
+
+        #sidebar .form-group > label,
+        #sidebar .sub-label,
+        #settings-panel .settings-label,
+        #wizard-overlay .wizard-label {
+          font: 650 14px/1.55 var(--font-ui) !important;
+          color: var(--quiet) !important;
+          text-transform: none;
+        }
+
+        :is(#sidebar, #settings-panel, #wizard-overlay, #database-container, #lyrics-container, #preview-controls)
+        :is(input:not([type=radio], [type=checkbox], [type=range]), select, textarea) {
+          background-color: var(--face) !important;
+          background-image: none !important;
+          border: 1px solid var(--rule) !important;
+          border-radius: 1px !important;
+          color: var(--ink) !important;
+          box-shadow: none !important;
+          min-width: 0;
+        }
+
+        :is(#sidebar, #wizard-overlay, #database-container, #lyrics-container) ::placeholder {
+          color: var(--quiet) !important;
+          opacity: 1;
+        }
+
+        :is(#sidebar, #wizard-overlay) :is(.instr-checklist, .instr-choice, .instr-tag, .tempo-control, .action-grid) {
+          color: var(--ink) !important;
+          background: var(--face) !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+
+        :is(#sidebar, #wizard-overlay) .instr-choice.selected {
+          background: var(--tint) !important;
+          box-shadow: inset 3px 0 var(--mark) !important;
+        }
+
+        :is(#sidebar, #settings-panel, #shortcut-panel, #wizard-overlay, #database-container, #lyrics-container, #preview-toolbar) button {
+          border-radius: 1px !important;
+          box-shadow: none !important;
+        }
+
+        #sidebar .action-grid > button,
+        #sidebar .tempo-btn,
+        #sidebar #btn-add-performed-date,
+        #lyrics-container .lyrics-card-action,
+        #database-container .database-file-remove {
+          color: var(--ink) !important;
+          background: var(--face) !important;
+          border: 1px solid var(--rule) !important;
+        }
+
+        #sidebar .action-grid > #btn-save,
+        #lyrics-container .lyrics-add-section-btn,
+        #database-container :is(.database-clear-btn, .database-add-btn) {
+          color: var(--face) !important;
+          background: var(--ink) !important;
+          border: 1px solid var(--ink) !important;
+        }
+
+        #sidebar .action-grid > button:enabled:hover,
+        #paper-stack :is(.database-container, .lyrics-container) button:enabled:hover {
+          transform: none;
+          box-shadow: inset 0 -3px var(--mark) !important;
+        }
+
+        /* The reading surfaces stay light in the dark workspace, like the score. */
+        #paper-stack :is(#database-container, #lyrics-container) {
+          --face: #fff;
+          --ink: #212129;
+          --quiet: #625f69;
+          --rule: #d8d5cc;
+          --tint: #f3eefd;
+          --focus-ink: #674397;
+          color-scheme: light;
+          color: var(--ink) !important;
+          background: var(--face) !important;
+          overflow-wrap: anywhere;
+        }
+
+        #paper-stack :is(.database-header, .lyrics-header) {
+          border-bottom: 3px double var(--ink);
+        }
+
+        #paper-stack :is(.database-title, .lyrics-english-title) {
+          color: var(--ink) !important;
+          font: 650 clamp(1.65rem, 3vw, 2.4rem)/1.32 var(--book) !important;
+          letter-spacing: -.02em;
+        }
+
+        #database-container :is(.database-count, .database-song-meta, .database-eyebrow),
+        #lyrics-container .lyrics-meta {
+          font: 600 13px/1.6 var(--font-mono) !important;
+          color: var(--quiet);
+        }
+
+        #database-container :is(.database-details, .database-results, .database-file-area, .database-meta-pill, .database-file-item),
+        #lyrics-container .lyrics-section-card {
+          border-radius: 0;
+          background: transparent;
+          box-shadow: none;
+          border: 0;
+          border-top: 1px solid var(--rule);
+          padding-inline: 0;
+        }
+
+        #database-container :is(.database-count, .database-notes-preview, .database-empty),
+        #lyrics-container :is(.lyrics-empty, .lyrics-toggle-chip, .lyrics-timing-preview) {
+          border-radius: 0 !important;
+          background: #faf8f2 !important;
+          color: var(--quiet) !important;
+          box-shadow: none !important;
+          border: 1px solid var(--rule);
+        }
+
+        #database-container .database-meta-pill span,
+        #lyrics-container .lyrics-field-label {
+          font: 600 14px/1.5 var(--font-ui) !important;
+          text-transform: none;
+          color: var(--quiet) !important;
+        }
+
+        #sidebar .song-item,
+        #database-container .database-song-row {
+          background: var(--face) !important;
+          border: 0 !important;
+          border-bottom: 1px solid var(--rule) !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          transform: none;
+          padding: 13px 12px;
+        }
+
+        #database-container .database-song-title,
+        #lyrics-container .lyrics-section-title-input {
+          font: 600 18px/1.55 var(--book) !important;
+          color: var(--ink);
+        }
+
+        #sidebar .song-item:is(:hover, .active),
+        #database-container .database-song-row:is(:hover, .is-active) {
+          background: var(--tint) !important;
+          box-shadow: inset 3px 0 var(--mark) !important;
+        }
+
+        #lyrics-container .lyrics-field { line-height: 1.85; }
+        #lyrics-container .lyrics-toggle-chip:has(:checked) {
+          color: var(--focus-ink) !important;
+          background: var(--tint) !important;
+        }
+
+        @media (max-width: 700px) {
+          #paper-stack :is(#database-container, #lyrics-container) { padding-inline: 16px !important; }
+          #paper-stack :is(.database-header, .database-file-grid, .database-layout, .lyrics-section-top) {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          #database-container .database-file-grid .wide { grid-column: 1; }
+          #paper-stack :is(.database-container, .lyrics-container) button { min-height: 42px; }
+        }
+      }
     </style>
   </head>
   <body>
