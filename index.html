@@ -10324,9 +10324,9 @@
         body::before { content: none; }
 
         /* Reserve both rows when the zoom group moves below the switches. */
-        html[data-design] #main-editor { padding-top: 82px !important; }
+        html[data-design] #main-editor { padding-top: 106px !important; }
         @media (max-width: 700px) {
-          html[data-design] #main-editor { padding-top: 116px !important; }
+          html[data-design] #main-editor { padding-top: 136px !important; }
         }
 
         html[data-design] :is(#sidebar-toggle, #settings-toggle, #lang-toggle, #theme-toggle, #shortcut-toggle),
@@ -10377,7 +10377,7 @@
           border: 1px solid var(--rule) !important;
           border-radius: 0 !important;
           box-shadow: none !important;
-          letter-spacing: .035em;
+          letter-spacing: .035em !important;
           text-transform: none;
           font-size: 14px;
           font-weight: 600;
@@ -10415,8 +10415,10 @@
         #sidebar .sidebar-title {
           color: var(--ink) !important;
           font: 650 1.4rem/1.4 var(--book) !important;
-          letter-spacing: .025em;
+          letter-spacing: .025em !important;
+          margin-top: 0;
           padding-bottom: 12px;
+          border: 0;
           border-bottom: 3px double var(--ink);
         }
         #sidebar .sidebar-title::after { content: none; }
@@ -10518,7 +10520,7 @@
         #paper-stack :is(.database-title, .lyrics-english-title) {
           color: var(--ink) !important;
           font: 650 clamp(1.65rem, 3vw, 2.4rem)/1.32 var(--book) !important;
-          letter-spacing: -.02em;
+          letter-spacing: -.02em !important;
         }
 
         #database-container :is(.database-count, .database-song-meta, .database-eyebrow),
@@ -10665,7 +10667,7 @@
           color: var(--ink) !important;
           font: 650 clamp(32px, 4vw, 48px)/1.12 var(--book) !important;
           font-size-adjust: none;
-          letter-spacing: -.04em;
+          letter-spacing: -.04em !important;
           text-transform: none;
         }
 
@@ -10712,7 +10714,7 @@
         :is(h2, .wizard-title, .wizard-step-question) {
           color: var(--ink) !important;
           font-family: var(--book) !important;
-          letter-spacing: -.015em;
+          letter-spacing: -.015em !important;
         }
 
         #settings-panel .segmented-control,
@@ -10803,6 +10805,93 @@
           #print-preview-overlay { padding: 8px; }
           #print-preview-inner { min-width: 0; padding: 44px 10px 16px; }
           #preview-content { overflow-x: auto; }
+        }
+      }
+
+      @media screen {
+        /* Keep fixed controls legible as the score moves under them. */
+        #main-editor::before {
+          content: "";
+          position: fixed;
+          inset: 0 0 auto;
+          height: 58px;
+          z-index: 179;
+          pointer-events: none;
+          background: var(--stock);
+          border-bottom: 1px solid var(--rule);
+        }
+
+        html[data-design="design-2"] #main-editor { padding-top: 72px !important; }
+        html[data-design="design-3"] #paper-stack .paper-card { border-radius: 1px !important; }
+        #paper-stack .paper-flaps {
+          border-radius: 0;
+          box-shadow: none;
+          background: none;
+        }
+        html[data-design="design-1"] #paper-stack .paper-flaps { top: -28px; }
+
+        #paper-stack .paper-card.is-active { animation: none; }
+        #paper-stack .paper-card.is-behind { box-shadow: 0 0 0 1px var(--rule) !important; }
+        #paper-stack .paper-card.is-behind::after { background: var(--stock); }
+
+        @media (min-width: 701px) {
+          html[data-design] #theme-toggle { left: 138px; }
+        }
+
+        @media (max-width: 700px) {
+          #main-editor::before { height: 100px; }
+          html[data-design="design-2"] #main-editor { padding-top: 104px !important; }
+          html[data-design] #sidebar:not(.collapsed) { padding-top: 104px !important; }
+          html[data-design] body > button[id$="-toggle"],
+          #main-editor .editor-zoom-toolbar {
+            min-width: 40px;
+            height: 40px;
+          }
+          #main-editor .editor-zoom-btn { width: 36px; height: 36px; }
+          #shortcut-toggle { right: 56px; }
+          #lang-toggle { right: 102px; }
+          #paper-stack .paper-flap {
+            height: 38px !important;
+            min-height: 38px !important;
+            max-height: 38px !important;
+          }
+          html[data-design="design-1"] #paper-stack .paper-flaps { top: -32px; }
+        }
+
+        /* A scroll boundary raises the command strip. Crossing back releases it. */
+        @supports (container-type: scroll-state) {
+          #main-editor { container-type: scroll-state; }
+          @container scroll-state(scrollable: top) {
+            #main-editor::before { box-shadow: 0 5px 16px #211d2912; }
+          }
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+          html[data-motion="silky"] #main-editor::before {
+            transition: box-shadow 280ms ease-out;
+          }
+          html[data-motion="silky"] #paper-stack .paper-card {
+            transition: transform 360ms cubic-bezier(.22, 1, .36, 1), box-shadow 320ms ease;
+          }
+          html[data-motion="silky"] :is(.paper-flap, .database-song-row, .lang-btn, .song-item) {
+            transition: background-color 180ms ease, color 180ms ease, box-shadow 240ms ease;
+          }
+          html[data-motion="silky"] .lang-btn-arrow { transition: translate 220ms ease-out; }
+          html[data-motion="silky"] .lang-btn.selected .lang-btn-arrow-left { translate: -5px; }
+          html[data-motion="silky"] .lang-btn.selected .lang-btn-arrow-right { translate: 5px; }
+        }
+
+        html[data-motion="calm"] :is(#sidebar, #settings-panel, #shortcut-panel, .paper-card, .paper-flap, .lang-btn, .wizard-card, .modal, .database-song-row, .song-item) {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          body, body *:not(.chart-container *) {
+            animation: none !important;
+            transition: none !important;
+            scroll-behavior: auto !important;
+          }
         }
       }
     </style>
