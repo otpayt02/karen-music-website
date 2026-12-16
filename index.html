@@ -10288,6 +10288,118 @@
           display: none !important;
         }
       }
+
+      /* Screen stationery. Keep these tokens independent of the sheet presets. */
+      @media screen {
+        :root {
+          --desk: #f3f1eb;
+          --stock: #fffdf7;
+          --face: #fff;
+          --ink: #212129;
+          --quiet: #625f69;
+          --rule: #d8d5cc;
+          --mark: #bb86fc;
+          --focus-ink: #674397;
+          --tint: #f3eefd;
+          --lift: 0 1px 3px #28203512, 0 18px 48px #382d1e10;
+          --book: "Fraunces", Georgia, "Noto Sans Myanmar", serif;
+        }
+
+        :root[data-theme-mode="dark"] {
+          --desk: #18181d;
+          --stock: #23232b;
+          --face: #2d2d37;
+          --ink: #fffcf4;
+          --quiet: #c3bfcf;
+          --rule: #494754;
+          --focus-ink: #d6baff;
+          --tint: #423457;
+        }
+
+        html[data-design] body,
+        html[data-design] #main-editor {
+          background: var(--desk) !important;
+        }
+
+        body::before { content: none; }
+
+        /* Reserve both rows when the zoom group moves below the switches. */
+        html[data-design] #main-editor { padding-top: 82px !important; }
+        @media (max-width: 700px) {
+          html[data-design] #main-editor { padding-top: 116px !important; }
+        }
+
+        html[data-design] :is(#sidebar-toggle, #settings-toggle, #lang-toggle, #theme-toggle, #shortcut-toggle),
+        #main-editor .editor-zoom-toolbar {
+          background: var(--face) !important;
+          border: 1px solid var(--rule) !important;
+          color: var(--ink) !important;
+          box-shadow: 0 2px 0 #251b3510 !important;
+          backdrop-filter: none;
+        }
+
+        html[data-design] body > :is(#sidebar-toggle, #settings-toggle, #lang-toggle, #theme-toggle, #shortcut-toggle) {
+          border-radius: 1px !important;
+          top: 12px;
+          transform: none;
+        }
+
+        #main-editor .editor-zoom-label {
+          font: 600 13px var(--font-mono);
+          color: var(--ink);
+          border-inline: 1px solid var(--rule);
+        }
+
+        html[data-design] body > button[id$="-toggle"]:is(:hover, :focus-visible),
+        #main-editor .editor-zoom-btn:hover {
+          background: var(--tint) !important;
+          color: var(--focus-ink) !important;
+        }
+
+        body :is(button, input, select, textarea, summary):focus-visible:not(#focus-trap, .chart-container *) {
+          outline: 2px solid var(--focus-ink) !important;
+          outline-offset: 2px;
+        }
+
+        #paper-stack .paper-card {
+          border-radius: 0 !important;
+          box-shadow: var(--lift), 0 0 0 1px #28203517 !important;
+        }
+
+        #paper-stack #chart-container {
+          --chart-bg: #ffffff;
+          background: var(--chart-bg) !important;
+        }
+
+        #paper-stack .paper-flap {
+          background: var(--stock) !important;
+          color: var(--quiet) !important;
+          border: 1px solid var(--rule) !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          letter-spacing: .035em;
+          text-transform: none;
+          font-size: 14px;
+          font-weight: 600;
+        }
+
+        #paper-stack .paper-flap:hover { background: var(--tint) !important; }
+        #paper-stack .paper-flap.is-active {
+          background: var(--ink) !important;
+          color: var(--face) !important;
+          border-color: var(--ink) !important;
+          box-shadow: inset 0 3px var(--mark) !important;
+        }
+
+        @media (max-width: 700px) {
+          #paper-stack .paper-flaps { gap: 3px; }
+          #paper-stack .paper-flap {
+            min-width: 0;
+            padding-inline: 7px;
+            font-size: 13px;
+          }
+        }
+      }
     </style>
   </head>
   <body>
