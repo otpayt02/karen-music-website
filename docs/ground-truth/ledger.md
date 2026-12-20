@@ -1,0 +1,11 @@
+# Astra work log · UTC
+
+- 2026-12-20T06:33 · Auditing 7d8ca6d. Captured SHA-256 manifest before running the server. Scratch copy has 56 rows and 19 nonempty section arrays. Keep row 3.
+
+## Queue
+
+- Audit and synthetic baseline
+- Chrome and paper surfaces
+- Space port and data checks
+- Desktop and mobile verification, review branch
+- 2026-12-20T06:35 · Reviewed feature map, contracts, monolith, endpoints and print path. Captured synthetic baseline. External type failed. Main has a read-triggered repair save and no query handler for print.
