@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import logging
+import director
 import io
 import json
 import os
@@ -434,10 +436,22 @@ def recover_song_json_library() -> dict[str, Any]:
     return {"recovered_ids": recovered}
 
 
+refresh_director = director.install(app, lambda: DATA_DIR, fetch_song_rows)
+
+
+def notify_director() -> None:
+    # A sidecar failure must never turn a successful legacy save into a failed one.
+    try:
+        refresh_director()
+    except Exception:
+        logging.exception("Director index refresh deferred")
+
+
 @app.on_event("startup")
 def startup() -> None:
     init_db()
     recover_song_json_library()
+    notify_director()
 
 
 @app.get("/api/settings")
@@ -499,7 +513,9 @@ def api_song(song_id: int) -> dict[str, Any]:
 
 @app.post("/api/songs")
 def create_song(payload: dict[str, Any]) -> dict[str, Any]:
-    return save_song(None, payload)
+    song = save_song(None, payload)
+    notify_director()
+    return song
 
 
 @app.put("/api/songs/{song_id}")
@@ -509,7 +525,9 @@ def update_song(song_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     conn.close()
     if not exists:
         raise HTTPException(404, "Song not found")
-    return save_song(song_id, payload)
+    song = save_song(song_id, payload)
+    notify_director()
+    return song
 
 
 @app.delete("/api/songs/{song_id}")
@@ -521,6 +539,7 @@ def delete_song(song_id: int) -> dict[str, Any]:
     conn.execute("DELETE FROM songs_fts WHERE rowid = ?", (song_id,))
     conn.commit()
     conn.close()
+    notify_director()
     return {"success": True}
 
 
