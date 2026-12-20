@@ -34,6 +34,17 @@
       else if (currentLang === "karen") setLanguage("english");
       apply(select.value);
     };
+    if (where.closest("#lang-picker-overlay") && mode !== "en") {
+      const resume = document.createElement("button");
+      resume.type = "button";
+      resume.className = "mt-resume";
+      resume.textContent = "Continue";
+      resume.onclick = () => {
+        setLanguage("english");
+        apply(select.value);
+      };
+      wrap.append(resume);
+    }
     where.append(wrap);
   }
   picker(document.querySelector(".lang-picker-card"));
@@ -153,7 +164,7 @@
         .filter((k) => k !== "en")
         .forEach(acquire);
   }
-  document.querySelector("#lang-picker-overlay").addEventListener(
+  document.addEventListener(
     "keydown",
     (e) => {
       if (e.target.closest(".mt-picker")) e.stopImmediatePropagation();

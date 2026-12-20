@@ -820,3 +820,14 @@ body[data-mt] #atlas header::before {
     font-size: 13px;
   }
 }
+@media screen and (min-width: 741px) {
+  #lang-picker-overlay .lang-picker-card .mt-picker { grid-column: 2; }
+  #lang-picker-overlay .lang-picker-card .lang-picker-hero { grid-row: 1 / span 4; }
+}
+.mt-picker .mt-resume {
+  background: var(--lilac);
+  color: var(--violet);
+  border: 1px solid var(--line);
+  padding: 8px;
+  cursor: pointer;
+}
