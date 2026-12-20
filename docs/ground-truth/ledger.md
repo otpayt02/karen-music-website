@@ -10,3 +10,4 @@
 - Desktop and mobile verification, review branch
 - 2026-12-20T06:35 · Reviewed feature map, contracts, monolith, endpoints and print path. Captured synthetic baseline. External type failed. Main has a read-triggered repair save and no query handler for print.
 - 2026-12-20T06:36 · Localized the fonts and existing capture dependency. Added original staff illustration and light/dark tokens. No network needed for type.
+- 2026-12-20T06:38 · Paper tabs, natural-height database rows, section de-duplication, touch commands and guide corrections. Legacy handler retained.

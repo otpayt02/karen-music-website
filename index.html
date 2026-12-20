@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/static/event-tags.css">
   <link rel="stylesheet" href="/src/tailwind.css">
   <script src="/static/print-preview.js" defer></script>
+  <script src="/static/keys.js" defer></script>
   <script src="/static/event-tags.js" defer></script>
 
     <style>
@@ -11143,6 +11144,15 @@
     <!-- ============================================================
         SIDEBAR TOGGLE BUTTON (always visible top-left)
     ============================================================ -->
+    <div id="edition-tools">
+      <strong>Karen Music</strong>
+      <button type="button" id="keys-open" aria-controls="beat-keys" aria-expanded="false">Keys</button>
+      <button type="button" id="director-open" aria-haspopup="dialog">
+        <svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM11 11h5v5h-5z"/></svg>
+        Director
+      </button>
+    </div>
+    <div id="beat-keys" hidden role="group" aria-label="Touch chart keys"></div>
     <button id="sidebar-toggle" title="Toggle sidebar">☰</button>
 
     <!-- Language toggle (visible after initial language pick) -->
@@ -21167,7 +21177,7 @@
         { titleKey: "guideStartHere", introKey: "guideStartHereText", open: true, rows: [["?", "guideHelpToggleDesc"], ["Menu / X", "guideSidebarToggleDesc"], ["Settings", "guideSettingsDesc"], ["Chart / Lyrics / Database", "guidePaperTabsDesc"]] },
         { titleKey: "guideCoreNavigation", open: true, rows: [["Arrow keys", "guideArrowKeysDesc"], ["Space", "guideSpaceDesc"], ["Tab", "guideTabDesc"], ["Ctrl + Space", "guideCtrlSpaceDesc"], ["Ctrl + Tab", "guideCtrlTabDesc"], ["Backspace", "guideBackspaceDesc"], ["Delete", "guideDeleteDesc"], ["Esc", "guideEscDesc"]] },
         { titleKey: "guideChordRules", rows: [["A-G", "guideRootDesc"], ["B", "guideFlatDesc"], ["M", "guideMinorDesc"], ["7", "guideSeventhDesc"], ["T then 7/8/9", "guideTriangleDesc"], ["/ then A-G", "guideBassDesc"]], noteKey: "guideChordNote" },
-        { titleKey: "guideRhythmSpans", rows: [[".", "guideDotDesc"], ["X", "guideXDesc"], ["O", "guideCircleDesc"], ["R", "guideRollDesc"], ["S", "guideSlurDesc"], [",", "guideOnlyDesc"], ["Ctrl + 1-4", "guideUnderlineDesc"]] },
+        { titleKey: "guideRhythmSpans", rows: [[".", "guideDotDesc"], ["X", "guideXDesc"], ["O", "guideCircleDesc"], ["R", "guideRollDesc"], ["S", "guideSlurDesc"], [",", "guideOnlyDesc"], ["Ctrl + 1–6", "exactBeat"], ["Ctrl + S / Ctrl + A", "directQuality"]] },
         { titleKey: "guideSectionsMeasures", rows: [["Enter", "guideSectionEnterDesc"], ["I / V / P / C / B / S / E", "guideSectionLettersDesc"], ["Esc", "guideSectionEscDesc"], ["+ between sections", "guideInsertSectionDesc"], ["Left section rail", "guidePreMeasureDesc"], ["Row up/down", "guideRowMeasureDesc"]] },
         { titleKey: "guideLeadModal", rows: [["L", "guideLeadOpenDesc"], ["Tab 1", "guideLeadTab1Desc"], ["Tab 2", "guideLeadTab2Desc"], ["Tab 3", "guideLeadTab3Desc"], ["Tab 4", "guideLeadTab4Desc"], ["Tab", "guideLeadTabCycleDesc"], ["0 / Backspace / Delete", "guideLeadClearDesc"], ["Arrow / Space", "guideLeadMoveDesc"], ["Enter", "guideLeadEnterDesc"]] },
         { titleKey: "guideLyricsSheet", rows: [["Lyrics flap", "guideLyricsOpenDesc"], ["Section toggles", "guideLyricsTogglesDesc"], ["Chart flap", "guideLyricsReturnDesc"]], noteKey: "guideLyricsNote" },
@@ -21520,7 +21530,7 @@
             const dt = document.createElement("dt");
             dt.textContent = shortcut;
             const dd = document.createElement("dd");
-            dd.textContent = uiText(textKey);
+            dd.textContent = ({exactBeat:"Insert a measure with exactly one through six beats.", directQuality:"Enter sus or aug directly."})[textKey] || uiText(textKey);
             list.append(dt, dd);
           });
           body.appendChild(list);
