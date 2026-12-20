@@ -67,7 +67,7 @@ html[data-theme-effective=dark] {
  html[data-design] body #database-container .database-song-title{font:500 18px/1.5 var(--display)!important}
  html[data-design] #database-container :is(.database-song-meta,.database-song-snippet){color:var(--muted)!important;font:400 13px/1.6 var(--sans)!important}
  #lyrics-container .lyrics-empty{font:450 21px/1.5 var(--display)!important;text-transform:none!important;background:var(--ivory)!important}
- #edition-tools{position:fixed;right:20px;top:12px;z-index:175;display:flex;align-items:center;gap:8px}
+ #edition-tools{position:fixed;right:20px;top:12px;z-index:200;display:flex;align-items:center;gap:8px}
  #edition-tools>strong{font:500 22px/1 var(--display);letter-spacing:-.05em;color:var(--night);margin-right:14px}
  #edition-tools button,#beat-keys button{color:var(--night);background:var(--sheet);font:600 14px/1 var(--sans);border:1px solid var(--line);border-radius:0;min-height:36px;padding:0 14px;cursor:pointer}
  #edition-tools #director-open{background:#39275b;color:white;display:flex;align-items:center;gap:10px}

@@ -114,7 +114,7 @@ def events(section, key):
                 degree=degree,
                 measure=number,
                 beat=pos,
-                lead=bool(beat.get("lead")),
+                lead=any(beat.get("lead") or []),
             )
 
 
@@ -147,6 +147,17 @@ def analyze(songs):
         chords = set()
         for idx, sec in enumerate(song["chart_bundle"]["sections"]):
             notes = list(events(sec, pitch(key)))
+            for event in notes:
+                row = song["rowleadjson"].get(f"{idx}:{event['measure']-1}", {})
+                if isinstance(row, dict) and row.get("cells"):
+                    widths = row.get("slotsByBeat") or [row.get("slots") or 4] * 6
+                    offset = sum(widths[: event["beat"] - 1])
+                    end = sum(widths[: event["beat"]])
+                    event["lead"] |= any(
+                        offset <= int(key.split(":")[-1]) < end
+                        for key in row["cells"]
+                        if key.split(":")[-1].isdigit()
+                    )
             chords.update(n["chord"] for n in notes)
             typ = sec.get("type") or "Untitled section"
             size = len(sec.get("measures", []))

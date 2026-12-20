@@ -28,6 +28,10 @@
   <link rel="stylesheet" href="/static/event-tags.css">
   <link rel="stylesheet" href="/src/tailwind.css">
   <script src="/static/print-preview.js" defer></script>
+  <link rel="stylesheet" href="/static/director.css">
+  <script src="/static/packets.js" defer></script>
+  <script src="/static/director.js" defer></script>
+  <script src="/static/locale.js" defer></script>
   <script src="/static/keys.js" defer></script>
   <script src="/static/event-tags.js" defer></script>
 
@@ -11144,6 +11148,20 @@
     <!-- ============================================================
         SIDEBAR TOGGLE BUTTON (always visible top-left)
     ============================================================ -->
+    <dialog id="atlas" aria-label="Music Director">
+      <div class="atlas-shell">
+        <aside><div class="atlas-brand"><img src="/karen_logo.png" alt="">Karen Music</div>
+        <nav aria-label="Director views"></nav>
+        <button data-action="close" class="back-editor">← Editor</button></aside>
+        <div class="atlas-work">
+        <header><button data-action="menu" id="atlas-menu" aria-label="Director navigation">☰</button>
+        <span id="atlas-status" aria-live="polite"></span><button data-action="sync">Resync</button>
+        <button data-action="close" aria-label="Close Director">✕</button></header>
+        <div id="director-alert" role="status"></div><main id="atlas-page"></main>
+        </div>
+      </div>
+    </dialog>
+    <div id="draft-notice" role="status" hidden></div>
     <div id="edition-tools">
       <strong>Karen Music</strong>
       <button type="button" id="keys-open" aria-controls="beat-keys" aria-expanded="false">Keys</button>
@@ -13024,7 +13042,7 @@
           value.className = control.className.replace("paper-meta-control", "paper-meta-print-value");
           value.textContent = control.tagName === "SELECT"
             ? (control.selectedOptions[0]?.textContent || control.value)
-            : (control.value || control.placeholder || "");
+            : (control.value || "");
           control.replaceWith(value);
         });
         root.querySelectorAll(".paper-instrument-picker").forEach(picker => {
@@ -13148,6 +13166,8 @@
             sheet.setAttribute("aria-label", `${pageInfo.name || "Reference"} print copy`);
 
             const clone = source.cloneNode(true);
+            const copyKey = clone.querySelector("#ph-key-value");
+            if (copyKey) copyKey.value = source.querySelector("#ph-key-value").value;
             clone.removeAttribute("id");
             stripEditorOnlyPrintUi(clone);
 
@@ -13205,10 +13225,11 @@
       }
 
       window.addEventListener("beforeprint", () => {
-        rebuildPrintBatchForPrintLayout();
+        if (!window.packetMode) rebuildPrintBatchForPrintLayout();
       });
 
       window.addEventListener("afterprint", () => {
+        if (window.packetMode) return;
         clearPrintBatch();
         if (titleBeforePrint !== null) {
           document.title = titleBeforePrint;
@@ -13221,7 +13242,7 @@
         const handlePrintMediaChange = event => {
           if (!event.matches) return;
           requestAnimationFrame(() => {
-            rebuildPrintBatchForPrintLayout();
+            if (!window.packetMode) rebuildPrintBatchForPrintLayout();
           });
         };
         if (typeof printMediaQuery.addEventListener === "function") {
@@ -17198,7 +17219,10 @@
                 : String(song.notes || "").slice(0, 120);
 
               row.append(rowTitle, rowMeta, snippet);
-              results.appendChild(row);
+              const line = document.createElement("div");
+              line.className = "song-pair";
+              line.append(row, anchorButton(song.id));
+              results.appendChild(line);
             });
           }
         }
@@ -19180,6 +19204,14 @@
         }
       }
 
+      function anchorButton(id) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Anchor";
+        button.onclick = () => window.openDirector("Anchor", id);
+        return button;
+      }
+
       async function loadSongs(query = "") {
         const q = String(query || "").trim();
         const res = await fetch(q ? `/api/songs?q=${encodeURIComponent(q)}` : "/api/songs");
@@ -19201,7 +19233,12 @@
           small.textContent = `${s.category || "—"} - ${(s.current_key || s.key || "")}`;
           d.append(strong, document.createElement("br"), small);
           d.onclick = () => loadSong(s.id);
-          list.appendChild(d);
+          d.tabIndex = 0;
+          d.onkeydown = e => { if (e.key === "Enter") d.click(); };
+          const line = document.createElement("div");
+          line.className = "song-pair";
+          line.append(d, anchorButton(s.id));
+          list.appendChild(line);
         });
         renderDatabaseSheet(songsCache);
       }
@@ -19265,7 +19302,10 @@
         state.slurStart         = null;
         state.history           = [];
         state.historyIndex      = -1;
-        const repairedLegacyChart = normalizeLoadedChartState();
+        normalizeLoadedChartState();
+        for (const key of Object.keys(state.rowLead)) {
+          if (state.rowLead[key]?.cells) applyRowLeadToMeasures(key);
+        }
 
         document.getElementById("songTitle").value      = s.title      || "";
         document.getElementById("songTitleKaren").value = s.title_karen || "";
@@ -19282,11 +19322,8 @@
         renderChart();
         lastAutosaveFingerprint = getDraftFingerprint();
         setPaperView("chart", { focus: false });
-        if (repairedLegacyChart && state.id) {
-          saveSong({ quiet: true, skipCapture: true, skipReload: true })
-            .catch(err => console.warn("Could not save repaired song chart", err));
-        }
-
+        // Normalization is for display. Opening a score is a read operation.
+        setImportReview(!s.id ? "Imported draft · review by ear required" : "");
         const ft = document.getElementById("focus-trap");
         ft && ft.focus();
       }
@@ -19330,7 +19367,14 @@
           || (state.lyricsSections || []).length > 0;
       }
 
+      function setImportReview(message) {
+        const banner = document.getElementById("draft-notice");
+        banner.hidden = !message;
+        banner.textContent = message;
+      }
+
       async function autosaveSongIfNeeded() {
+        if (window.packetMode || !document.getElementById("draft-notice").hidden) return;
         if (!draftHasUserContent()) return;
         const fingerprint = getDraftFingerprint();
         if (fingerprint === lastAutosaveFingerprint) return;
@@ -19354,6 +19398,11 @@
       }
 
       async function saveSong(options = {}) {
+        if (window.packetMode) return;
+        if (!document.getElementById("draft-notice").hidden) {
+          if (options.quiet) throw new Error("Review the draft and press Save first.");
+          if (!confirm("Have you checked this draft by ear? Save it to the library?")) return;
+        }
         const opts = options && typeof options === "object" ? options : {};
         ensureSong();
 
@@ -19415,7 +19464,10 @@
         });
 
         const result = await res.json();
+        if (!res.ok) throw new Error(result.detail || "Save failed");
         if (!state.id && result.id) state.id = result.id;
+        setImportReview("");
+        window.dispatchEvent(new CustomEvent("score-saved", {detail: state.id}));
         if (!opts.skipReload) {
           loadSongs(document.getElementById("database-search")?.value.trim() || "");
         }
@@ -19437,6 +19489,7 @@
       }
 
       function newSong() {
+        setImportReview("");
         state.id = null;
         state.originalKey = "";
         state.currentKey = "";
@@ -22156,11 +22209,11 @@
         appInitialized = true;
 
         const params = getQueryParams();
-        if (params.song_id) {
-          const id = parseInt(params.song_id, 10);
+        if (params.song_id || params.songId) {
+          const id = parseInt(params.song_id || params.songId, 10);
           if (!isNaN(id)) {
             loadSong(id).then(() => {
-              if (params.autoprint === "1" || params.auto_print === "1") {
+              if (params.mode === "print" || params.autoprint === "1" || params.auto_print === "1") {
                 setTimeout(printInstrumentPackets, 400);
               }
             }).catch(err => console.error("Auto-load failed:", err));

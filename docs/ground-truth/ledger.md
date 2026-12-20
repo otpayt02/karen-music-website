@@ -13,3 +13,5 @@
 - 2026-12-20T06:38 · Paper tabs, natural-height database rows, section de-duplication, touch commands and guide corrections. Legacy handler retained.
 - 2026-12-20T06:39 · Added sidecar, activity, degree analysis, source inventory and local embeddings. Testing against the separate repository copy.
 - 2026-12-20T06:43 · Linked anchors, map, profiles, sources, packet renderer and review gate. Added licensed cross-platform handwriting fixtures after three missing-font failures. Existing backend 26/26, unit 2/2.
+- 2026-12-20T06:48 · Legacy Chromium 54/54. Director first pass at 1440 and 390 found no page overflow. Raised the tool rail, corrected inherited control contrast and added numeric lead extraction. No real scans were sent externally.
+- 2026-12-20T06:49 · Synthetic phone flow proved Drums-only performer copy, touch C → minor, manual save, section and measure change feed. First packet embed hid the print host along with its parent. Restored the parent, fixed cloned select values and removed placeholder printing.
