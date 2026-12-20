@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 820" fill="none">
+ <defs>
+  <path id="staff" d="M-20 550 C250 580 224 107 665 306 S1150 708 1520 274"/>
+  <g id="score" stroke="currentColor" stroke-width="1.5">
+   <use href="#staff"/><use href="#staff" y="19"/><use href="#staff" y="38"/><use href="#staff" y="57"/><use href="#staff" y="76"/>
+  </g>
+  <g id="note" fill="currentColor"><ellipse rx="16" ry="10" transform="rotate(-21)"/><path d="M13 -4h3v-84h-3z"/></g>
+ </defs>
+ <g color="#8558c4"><use href="#score" opacity=".4"/><use href="#note" x="130" y="555"/><use href="#note" x="228" y="429"/><use href="#note" x="1224" y="541"/><use href="#note" x="1380" y="469"/></g>
+ <g color="#b49254" transform="translate(1500 784) rotate(180)"><use href="#score" opacity=".3"/><use href="#note" x="109" y="531"/><use href="#note" x="1300" y="497"/></g>
+</svg>
