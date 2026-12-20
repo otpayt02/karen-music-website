@@ -12,3 +12,4 @@
 - 2026-12-20T06:36 · Localized the fonts and existing capture dependency. Added original staff illustration and light/dark tokens. No network needed for type.
 - 2026-12-20T06:38 · Paper tabs, natural-height database rows, section de-duplication, touch commands and guide corrections. Legacy handler retained.
 - 2026-12-20T06:39 · Added sidecar, activity, degree analysis, source inventory and local embeddings. Testing against the separate repository copy.
+- 2026-12-20T06:43 · Linked anchors, map, profiles, sources, packet renderer and review gate. Added licensed cross-platform handwriting fixtures after three missing-font failures. Existing backend 26/26, unit 2/2.
