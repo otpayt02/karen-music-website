@@ -264,3 +264,7 @@ Full-suite disclosure: 38/66 browser tests passed before Node exhausted memory. 
 | HS7 | Publish the updated Sites implementation without exposing private local data. | verified | reported with evidence | Owner-only Sites version 11 deployed successfully; production New Song showed zero sections, empty metadata, 4/4, and zero console errors. |
 
 Full-suite disclosure: the one-worker legacy browser suite was attempted against the authoritative source runtime and exceeded the four-minute bound after reaching unrelated database and Karen-input cases. The four focused header, blank-song, hover-scroll, and viewport-preservation checks passed 4/4.
+
+## 2026-12-20 · Director review branch
+
+See [the working ledger](../ground-truth/ledger.md) and [surface sync](../ground-truth/content-sync.md). Local FastAPI and Chromium verification passed 57 browser, 30 Python and 2 Node tests. The [synthetic proof](../ground-truth/screens/) contains no personal library captures. Remaining work includes complete machine translation coverage, external-provider verification, audio separation and Windows checks. No deployment.

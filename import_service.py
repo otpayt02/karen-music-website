@@ -127,13 +127,14 @@ VISION_SCHEMA = {
                                     "items": {
                                         "type": "object",
                                         "additionalProperties": False,
-                                        "required": ["chord", "bass", "circle", "x_marks", "dot"],
+                                        "required": ["chord", "bass", "circle", "x_marks", "dot", "lead"],
                                         "properties": {
                                             "chord": {"type": "string"},
                                             "bass": {"type": "string"},
                                             "circle": {"type": "boolean"},
                                             "x_marks": {"type": "integer", "minimum": 0, "maximum": 4},
                                             "dot": {"type": "boolean"},
+                                            "lead": {"type": "array", "items": {"type": "string"}},
                                         },
                                     },
                                 }
@@ -154,6 +155,7 @@ Treat the visible vertical grid columns as fixed beat slots. For each measure, r
 Set beat_underlines_visible=true only when drawn beat underlines, beat marks, or a visible grid establish exact chord positions in that measure. When a measure has exactly two chords and beat_underlines_visible=false, split the measure evenly by placing the first chord on beat 1 and the second chord at the start of the latter half: beat 3 in 4/4 or beat 4 in 6/8.
 An x or group of x strokes belongs to the grid column where it is drawn and does not consume or insert another beat. A hand-drawn ellipse around a chord sets circle=true on that same beat. A filled dot beside a chord sets dot=true on that same beat. Keep those marks attached to their chord even when the mark crosses a grid line.
 Preserve 3/4, 4/4, or 6/8 exactly when shown.
+For clearly visible numeric lead melody marks, return a lead array per beat. Use 3, 4, or 6 slots in order. Return a digit 1 through 7, prefixed with ^ for above or _ for below, or an empty string for an empty slot. Use [] for absent leads. Never infer notes.
 Never invent unreadable content. Add a concise, location-specific warning for cropped, faint, ambiguous, or missing content and lower confidence accordingly.
 Section names should be concise, such as Intro, Verse, Pre-Chorus, Chorus, Bridge, Solo, or Ending.
 Return only the requested structured output."""
@@ -265,7 +267,8 @@ def _vision_beat_to_editor(raw_beat):
         "circle": bool(raw_beat.get("circle")),
         "dot": bool(raw_beat.get("dot")),
         "editStack": ["root"] if chord_state.get("root") else [],
-        "lead": [],
+        "lead": [v if isinstance(v, str) and re.fullmatch(r"[\^_]?[1-7]", v) else ""
+                 for v in (raw_beat.get("lead") or [])[:6]],
         "manualUnderline": False,
         "roll": False,
         "xMarks": max(0, min(4, int(raw_beat.get("x_marks") or 0))),
@@ -276,6 +279,7 @@ def _raw_vision_beat_is_blank(raw_beat):
     return (
         not str(raw_beat.get("chord") or "").strip()
         and not str(raw_beat.get("bass") or "").strip()
+        and not any(raw_beat.get("lead") or [])
         and not bool(raw_beat.get("circle"))
         and not bool(raw_beat.get("dot"))
         and int(raw_beat.get("x_marks") or 0) == 0
@@ -376,6 +380,24 @@ def attach_import_review(song, source_kind, provider="local"):
     return result
 
 
+def _vision_leads(sections):
+    rows = {}
+    for i, section in enumerate(sections):
+        for j, measure in enumerate(section["measures"]):
+            cells, slots = {}, []
+            for beat in measure["beats"]:
+                notes = beat.get("lead") or []
+                for offset, token in enumerate(notes):
+                    if token:
+                        octave = {"^": "up", "_": "down"}.get(token[0], "base")
+                        cells[f"{octave}:{sum(slots) + offset}"] = token[-1]
+                slots.append(len(notes) if len(notes) in (3, 4, 6) else 4 if len(notes) < 4 else 6)
+            if cells:
+                rows[f"{i}:{j}"] = dict(enabled=True, baseOctave=4, slots=slots[0],
+                    slotsByBeat=slots, cells=cells, instrumentRanges=[], instrumentAbbr="")
+    return rows
+
+
 def normalize_vision_song(extracted, provider="vision"):
     raw_sections = extracted.get("sections", []) if isinstance(extracted, dict) else []
     beats_per_measure = _coerce_beats_per_measure(extracted.get("time_signature"), raw_sections)
@@ -449,7 +471,7 @@ def normalize_vision_song(extracted, provider="vision"):
             "rowDefaultExplicit": False,
             "songGroup": str(extracted.get("song_group") or ""),
         },
-        "row_lead_json": {},
+        "row_lead_json": _vision_leads(sections),
         "performed_dates": [],
         "reference_media": {"videos": [], "images": [], "info": ""},
         "file_metadata": [],

@@ -196,7 +196,9 @@ def _font_path(style):
     for candidate in FONT_CANDIDATES[style]:
         if candidate.exists():
             return candidate
-    raise FileNotFoundError(f"No local handwriting font was found for style: {style}")
+    # OFL handwriting faces for systems without the Windows fonts above.
+    filename = {"round": "patrick-hand", "slanted": "caveat", "upright": "kalam"}[style]
+    return Path(__file__).resolve().parents[1] / "tests" / "handwriting" / (filename + ".ttf")
 
 
 def _font(path, size):

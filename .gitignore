@@ -38,3 +38,6 @@ indexbest_*.txt
 index_best_*.txt
 index_v*.html
 index_valuable_*.html
+
+# Local rehearsal notes and work queue
+director.sqlite3*
