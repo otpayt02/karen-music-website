@@ -1,3 +1,11 @@
+# Audit start
+
+## Running log · 2026-12-18 UTC
+
+- 15:26 — Matched origin/main 7d8ca6d, opened codex/astra-full-2026-12-18 and recorded SHA-256 of songs.db and sorted hashes of all 22 chart_code files outside the checkout.
+- 15:28 — Inspected the feature map and all three editor skill references. Isolated a copy for data checks and a separate synthetic fixture for captures. Startup writes to SQLite and copies chart files, so no app run uses the checkout as its data directory.
+- 15:28 — Capturing the served main branch at 1440 and 390 px using local Chromium. Checking first-load resources, navigation, review and print.
+
 # Astra work log · UTC
 
 - 2026-12-20T06:33 · Auditing 7d8ca6d. Captured SHA-256 manifest before running the server. Scratch copy has 56 rows and 19 nonempty section arrays. Keep row 3.
@@ -27,3 +35,15 @@
 - [ ] Test real sheet recognition with an approved provider and cleared scans. This run verified 503 handling, normalized lead marks and synthetic multi-page ordering only. Mixed meters and cross-page fragments require manual correction.
 - [ ] Validate audio estimation with the band. Remote downloads and automatic source separation are absent. Supply permitted recordings or stems and check every bar. No general-purpose AI model is connected.
 - [ ] Confirm missing source files and hymn links, approve operating backups for the sidecar, and review the changes on the Windows desktop build. Remote mixer, Photos and hosting remain separate work.
+
+- 2026-12-26T13:49 · Resumed on the original branch. Fast-forwarded from the local baseline to remote 1056ed1, the tip of draft PR #10. Current main adds only seven brain documents. Checked both original hash records and the 22 new baseline images. Concentrating on documented translation, import, chart and verification gaps.
+
+- 2026-12-26T13:52 · Added draft context hooks, pending-span cancellation, safe duplicate attachment naming and preservation of tags and typed media on ordinary chart edits. Prepared 331 extra UI glossary pairs.
+
+- 2026-12-26T13:58 · Replaced the generic preview with paged instrument and Reference copies and restored an explicit wizard entry. Mobile captures identified an import overlay obscured by sidebar controls. Moved the overlay outside the drawer. Configured CI to isolate the library.
+
+- 2026-12-27T05:37 UTC · Resumed verification. Python suite passed 36 tests with isolated data. The database checksum and all 22 chart file checksums match the original baseline. Full browser suite started with a disposable data directory.
+
+- 2026-12-27T05:42 UTC · Full browser run found one slur alignment failure, 60 passed. The section tracker added a border after geometry was measured. Removed that score shift and both focused slur tests passed. Started a full rerun. Node unit tests passed 2/2.
+
+- 2026-12-27T05:46 UTC · Full isolated Chromium rerun passed 61/61 after the slur correction. Node unit suite passed 2/2 and Python passed 36/36. Original songs.db and every chart_code file match the baseline.

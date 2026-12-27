@@ -65,6 +65,7 @@ IMPORT_CRITERIA = {
         "circle marks",
         "dot marks",
         "x marks",
+        "measure rolls and numeric lead marks",
     ],
     "text_syntax": [
         "Separate measures with | and beat positions with spaces.",
@@ -119,9 +120,10 @@ VISION_SCHEMA = {
                         "items": {
                             "type": "object",
                             "additionalProperties": False,
-                            "required": ["beats", "beat_underlines_visible"],
+                            "required": ["beats", "beat_underlines_visible", "roll"],
                             "properties": {
                                 "beat_underlines_visible": {"type": "boolean"},
+                                "roll": {"type": "boolean"},
                                 "beats": {
                                     "type": "array",
                                     "items": {
@@ -154,7 +156,7 @@ Actively inspect headers, margins, footers, and handwritten annotations for S'ga
 Treat the visible vertical grid columns as fixed beat slots. For each measure, return exactly the time-signature numerator's number of beat objects when that grid is visible: 3 for 3/4, 4 for 4/4, and 6 for 6/8. Read left-to-right by column center; do not compact populated beats left or right and do not create an extra beat for an annotation. Use an empty chord for every visible column with no new chord.
 Set beat_underlines_visible=true only when drawn beat underlines, beat marks, or a visible grid establish exact chord positions in that measure. When a measure has exactly two chords and beat_underlines_visible=false, split the measure evenly by placing the first chord on beat 1 and the second chord at the start of the latter half: beat 3 in 4/4 or beat 4 in 6/8.
 An x or group of x strokes belongs to the grid column where it is drawn and does not consume or insert another beat. A hand-drawn ellipse around a chord sets circle=true on that same beat. A filled dot beside a chord sets dot=true on that same beat. Keep those marks attached to their chord even when the mark crosses a grid line.
-Preserve 3/4, 4/4, or 6/8 exactly when shown.
+Preserve 3/4, 4/4, or 6/8 exactly when shown. Set roll=true for a measure only if it has a visible roll mark. Keep titles and other written text verbatim. Never translate, correct or complete any S'gaw Karen text.
 For clearly visible numeric lead melody marks, return a lead array per beat. Use 3, 4, or 6 slots in order. Return a digit 1 through 7, prefixed with ^ for above or _ for below, or an empty string for an empty slot. Use [] for absent leads. Never infer notes.
 Never invent unreadable content. Add a concise, location-specific warning for cropped, faint, ambiguous, or missing content and lower confidence accordingly.
 Section names should be concise, such as Intro, Verse, Pre-Chorus, Chorus, Bridge, Solo, or Ending.
@@ -224,7 +226,7 @@ def _parse_chord(symbol):
         "minor": quality_lower.startswith("m") and not quality_lower.startswith("maj"),
         "triangle": "maj" in quality_lower or "Δ" in quality,
         "seven": "7" in quality,
-        "quality": re.sub(r"^(m|maj|Δ)?7?", "", quality, flags=re.IGNORECASE),
+        "quality": re.sub(r"^(maj|m|Δ)?7?", "", quality, flags=re.IGNORECASE),
     }
 
 
@@ -431,7 +433,7 @@ def normalize_vision_song(extracted, provider="vision"):
                     f"{len(beats)} non-empty beat slots for a {beats_per_measure}-beat measure; "
                     "all notation was preserved for review."
                 )
-            measures.append({"beats": beats, "forceUnderline": False, "isEndingBar": False, "roll": False})
+            measures.append({"beats": beats, "forceUnderline": False, "isEndingBar": False, "roll": bool(raw_measure.get("roll"))})
         if measures:
             sections.append({"type": str(raw_section.get("type") or "Verse"), "measures": measures})
 

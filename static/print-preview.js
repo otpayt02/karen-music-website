@@ -346,7 +346,7 @@
   function buildPreviewOverlay() {
     if (document.getElementById('print-preview-overlay')) return;
 
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
     overlay.id = 'print-preview-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
@@ -355,12 +355,17 @@
     overlay.innerHTML = `
       <div id="print-preview-inner">
         <div id="preview-toolbar">
-          <span id="preview-toolbar-title">Print Preview</span>
-          <div id="preview-toolbar-templates"></div>
-          <button id="preview-save-changes" title="Save preview settings">Save changes</button>
-          <button id="preview-print-now" title="Print now">🖨 Print</button>
+          <span id="preview-toolbar-title">Print room</span>
+          <button id="preview-print-now" title="Print now">Print packet</button>
           <button id="preview-close-btn" aria-label="Close preview">✕</button>
         </div>
+        <div id="copy-controls">
+          <button id="prev-copy" aria-label="Previous copy">←</button>
+          <output id="copy-number" aria-live="polite" translate="no"></output>
+          <button id="next-copy" aria-label="Next copy">→</button>
+        </div>
+        <details id="print-style">
+        <summary>Print settings</summary>
         <div id="preview-controls" class="preview-controls">
           <label>
             <span>Theme</span>
@@ -405,7 +410,10 @@
             <input id="preview-body-scale" type="range" min="0.86" max="1.18" step="0.01" value="1">
           </label>
         </div>
-        <div id="preview-content"></div>
+        <div id="preview-toolbar-templates"></div>
+        <button id="preview-save-changes" title="Save preview settings">Save changes</button>
+        </details>
+        <div id="preview-content" translate="no"></div>
       </div>
     `;
 
@@ -431,7 +439,19 @@
         }
       }, 100);
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+    overlay.addEventListener('cancel', e => { e.preventDefault(); closePreview(); });
+    overlay.querySelector('#prev-copy').onclick = () => selectCopy(copyIndex - 1);
+    overlay.querySelector('#next-copy').onclick = () => selectCopy(copyIndex + 1);
+    overlay.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        overlay.querySelector('#preview-print-now').click();
+      } else if (!e.target.matches('select,input') && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        selectCopy(copyIndex + (e.key === 'ArrowRight' ? 1 : -1));
+      }
+    });
+    new ResizeObserver(fitCopy).observe(overlay.querySelector('#preview-content'));
 
     // Render template buttons inside toolbar
     renderTemplateSwitcher(overlay.querySelector('#preview-toolbar-templates'));
@@ -448,6 +468,11 @@
         const preset = STYLE_PRESETS.find(p => p.id === themeSelect.value) || STYLE_PRESETS[0];
         applyTemplate(preset.template);
         applyLiveTypography(preset);
+        fontSelect.value = preset.fontBody;
+        titleFontSelect.value = preset.fontTitle;
+        lineSpacing.value = preset.lineHeight;
+        sectionStyle.value = preset.sectionStyle;
+        bodyScale.value = preset.bodyScale;
         refreshPreview();
       });
     }
@@ -478,7 +503,7 @@
     const bodyScale = overlay.querySelector('#preview-body-scale');
     const preset = STYLE_PRESETS.find(p => p.id === themeSelect?.value) || STYLE_PRESETS[0];
     const settings = {
-      templateId: preset.template,
+      templateId: activeTemplate,
       presetId: preset.id,
       fontBody: fontSelect?.value || 'Instrument Sans',
       fontTitle: titleFontSelect?.value || 'Fraunces',
@@ -513,7 +538,7 @@
     if (lineSpacing && saved?.lineHeight) lineSpacing.value = saved.lineHeight;
     if (sectionStyle && saved?.sectionStyle) sectionStyle.value = saved.sectionStyle;
     if (bodyScale && saved?.bodyScale) bodyScale.value = saved.bodyScale;
-    applyTemplate(preset?.template || activeTemplate);
+    applyTemplate(saved?.templateId || activeTemplate);
     applyLiveTypography({
       fontBody: saved?.fontBody || preset?.fontBody || 'Instrument Sans',
       fontTitle: saved?.fontTitle || preset?.fontTitle || 'Fraunces',
@@ -525,11 +550,45 @@
     });
   }
 
+  // Use the exact, filtered copies produced by the legacy renderer. Preview
+  // magnification is screen-only and never feeds back into Letter measurements.
+  let copyIndex = 0;
+  let copies = [];
+
+  function fitCopy() {
+    const host = document.getElementById('preview-content');
+    if (!host?.clientWidth || !host.firstChild) return;
+    const scale = Math.min(1, (host.clientWidth - 24) / 816, (host.clientHeight - 24) / 1056);
+    host.firstChild.style.zoom = Math.max(0.12, scale);
+  }
+
+  function selectCopy(index) {
+    if (!copies.length) return;
+    copyIndex = Math.min(copies.length - 1, Math.max(0, index));
+    const sheet = copies[copyIndex];
+    document.getElementById('preview-content').replaceChildren(sheet);
+    document.getElementById('copy-number').textContent =
+      (copyIndex + 1) + ' / ' + copies.length + '   ·   ' + sheet.dataset.copyName;
+    document.getElementById('prev-copy').disabled = copyIndex === 0;
+    document.getElementById('next-copy').disabled = copyIndex === copies.length - 1;
+    fitCopy();
+  }
+
   function refreshPreview() {
     const dest = document.getElementById('preview-content');
     if (!dest) return;
-    dest.innerHTML = buildPrintDoc(true);
-    injectPreviewStyles(dest);
+    if (typeof window.buildPrintBatch !== 'function') {
+      dest.innerHTML = buildPrintDoc(true);
+      injectPreviewStyles(dest);
+      return;
+    }
+    window.buildPrintBatch();
+    copies = Array.from(document.querySelectorAll('#print-batch > .print-sheet'));
+    copies.forEach(sheet => {
+      sheet.remove();
+      sheet.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    });
+    selectCopy(copyIndex);
   }
 
   // Inject scoped styles into the preview content so it looks right on screen
@@ -696,17 +755,22 @@
 
   function openPreview() {
     buildPreviewOverlay();
-    refreshPreview();
     const overlay = document.getElementById('print-preview-overlay');
-    if (overlay) {
-      overlay.classList.add('open');
-      overlay.querySelector('#preview-content')?.focus();
-    }
+    copyIndex = 0;
+    overlay.classList.add('open');
+    if (!overlay.open) overlay.showModal();
+    document.getElementById('print-style').open = innerWidth >= 900;
+    refreshPreview();
+    overlay.querySelector('#preview-close-btn').focus({ preventScroll: true });
   }
 
   function closePreview() {
     const overlay = document.getElementById('print-preview-overlay');
-    if (overlay) overlay.classList.remove('open');
+    if (!overlay?.open) return;
+    overlay.close();
+    overlay.classList.remove('open');
+    copies = [];
+    document.getElementById('preview-content').replaceChildren();
   }
 
   /* ──────────────────────────────────────────────────────────
@@ -736,6 +800,7 @@
   ────────────────────────────────────────────────────────── */
   function injectUI() {
     const printBtn = (
+      document.getElementById('btn-print') ||
       document.querySelector('[data-action="print"]') ||
       document.querySelector('.print-btn') ||
       document.querySelector('#print-btn') ||
@@ -749,7 +814,7 @@
       const btn = document.createElement('button');
       btn.id = 'print-preview-btn';
       btn.className = 'no-print';
-      btn.textContent = '👁 Preview Print';
+      btn.textContent = 'Print preview';
       btn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;background:#2a2a2a;border:1px solid #444;color:#ccc;font-size:0.82em;cursor:pointer;margin-left:8px;';
       btn.addEventListener('click', openPreview);
       if (printBtn?.parentElement) {
@@ -757,22 +822,6 @@
       } else {
         Object.assign(btn.style, { position:'fixed', bottom:'24px', right:'16px', zIndex:'9000' });
         document.body.appendChild(btn);
-      }
-    }
-
-    if (!document.getElementById('section-position-tracker')) {
-      const tracker = document.createElement('button');
-      tracker.id = 'section-position-tracker';
-      tracker.className = 'no-print';
-      tracker.type = 'button';
-      tracker.disabled = true;
-      tracker.textContent = 'Position Tracker — Coming Soon';
-      tracker.title = 'Coming soon';
-      tracker.style.cssText = 'margin-left:8px;opacity:.52;cursor:not-allowed;padding:6px 12px;border-radius:6px;border:1px solid #555;background:#1c1c1c;color:#888;font-size:0.82em;';
-      if (printBtn?.parentElement) {
-        printBtn.parentElement.insertBefore(tracker, printBtn.nextSibling);
-      } else {
-        document.body.appendChild(tracker);
       }
     }
 

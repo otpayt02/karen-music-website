@@ -388,3 +388,213 @@ html[data-theme-effective="dark"] {
     display: none !important;
   }
 }
+
+/* The preview shares the physical batch, while its surround stays on screen. */
+@media screen {
+  html[data-design] #section-position-tracker {
+    inset: auto 18px 18px auto;
+    padding: 10px 15px;
+    background: var(--sheet);
+    border: 1px solid var(--line);
+    color: var(--night);
+    border-radius: 0;
+    font: 600 12px var(--type);
+    pointer-events: none;
+  }
+  html[data-design] #sidebar #print-preview-btn {
+    font: 600 13px var(--sans) !important;
+    padding: 10px 6px !important;
+    margin: 0 !important;
+    background: var(--lilac) !important;
+    border: 1px solid var(--line) !important;
+    color: var(--violet) !important;
+  }
+  #draft-notice {
+    overflow-wrap: anywhere;
+    max-height: 20vh;
+    overflow: auto;
+  }
+  html[data-design] body #print-preview-overlay {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: var(--ivory) !important;
+    overflow: hidden;
+    color: var(--night);
+  }
+  #print-preview-overlay #print-preview-inner {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    grid-template: "toolbar toolbar" auto "settings pages" auto "settings copy" minmax(0,1fr) / minmax(285px,24vw) minmax(0,1fr);
+    font: 500 15px/1.4 var(--sans);
+    box-shadow: none;
+  }
+  #print-preview-inner #preview-toolbar, #print-preview-inner #copy-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: nowrap;
+    padding: 12px 26px;
+    margin: 0;
+    background: var(--sheet);
+    border-bottom: 1px solid var(--line);
+  }
+  #print-preview-inner #preview-toolbar { grid-area: toolbar; }
+  #print-preview-inner #preview-toolbar-title {
+    margin-right: auto;
+    font: 500 clamp(22px,2vw,34px)/1.22 var(--display);
+    letter-spacing: -.04em;
+    color: var(--night);
+  }
+  #print-preview-overlay #print-preview-inner button {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    color: var(--night);
+    background: var(--sheet);
+    font: 550 14px/1.4 var(--sans);
+    cursor: pointer;
+    border-radius: 0;
+    position: static;
+    text-transform: none;
+    white-space: normal;
+    margin: 0;
+    letter-spacing: 0;
+  }
+  #print-preview-overlay #print-preview-inner :is(button:hover,button.active) {
+    color: var(--violet);
+    background: var(--lilac);
+    border-color: var(--violet);
+  }
+  #print-preview-overlay #print-preview-inner button:disabled { opacity: .38; cursor: default; }
+  #print-preview-overlay #print-preview-inner #preview-print-now {
+    color: white;
+    background: #39275b;
+    padding-inline: 20px;
+  }
+  #print-style {
+    grid-area: settings;
+    padding: 22px;
+    min-height: 0;
+    overflow: auto;
+    background: var(--sheet);
+    border-right: 1px solid var(--line);
+  }
+  #print-style summary {
+    cursor: pointer;
+    font: 500 22px var(--display);
+    color: var(--night);
+  }
+  #print-style #preview-controls {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 14px;
+    padding: 18px 0;
+    margin: 0;
+    background: transparent;
+  }
+  #print-style #preview-controls label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  #print-style #preview-controls span {
+    font: 550 13px var(--sans);
+    color: var(--muted);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  #print-style #preview-controls :is(select,input) {
+    min-width: 0;
+    width: 100%;
+    background: var(--sheet);
+    color: var(--night);
+    border-radius: 0;
+    border: 1px solid var(--line);
+    accent-color: var(--violet);
+    padding: 6px 3px;
+    font: 500 14px var(--sans);
+  }
+  #print-style #preview-toolbar-templates {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 4px;
+    margin: 18px 0;
+  }
+  #print-style #preview-save-changes { width: 100%; }
+  #print-preview-inner #copy-controls {
+    grid-area: pages;
+    justify-content: center;
+    background: transparent;
+    border: 0;
+    padding-bottom: 0;
+  }
+  #copy-number { font: 500 14px var(--type); white-space: pre; }
+  #preview-content {
+    grid-area: copy;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  #preview-content > .print-sheet {
+    width: 8.5in;
+    height: 11in;
+    position: relative;
+    contain: strict;
+    background: white;
+    color: #18151b;
+    overflow: hidden;
+    box-shadow: 0 10px 28px -9px #39275b38, 0 0 0 1px var(--line);
+  }
+  html[data-design] #preview-content .print-sheet .chart-container {
+    position: relative !important;
+    box-sizing: border-box !important;
+    inset: auto !important;
+    width: 816px !important;
+    min-width: 816px !important;
+    height: 1056px !important;
+    min-height: 1056px !important;
+    transform: none !important;
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    margin: 0 !important;
+    color: #141219 !important;
+    background: white !important;
+    pointer-events: none;
+  }
+  #preview-content .paper-header { position: static !important; }
+  #preview-content .paper-footer { position: absolute !important; bottom: 12px !important; }
+  #preview-content .paper-instrument-print-value { text-align: center; width: 100%; font-weight: 800; }
+  @media (max-width: 899px) {
+    #print-preview-overlay #print-preview-inner {
+      grid-template: "toolbar" auto "settings" auto "pages" auto "copy" minmax(0,1fr) / minmax(0,1fr);
+    }
+    #print-style { max-height: 34dvh; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+    #print-style summary { font: 600 16px/1.3 var(--sans); }
+    #print-preview-inner #preview-toolbar { padding: 12px; gap: 8px; }
+    #print-preview-overlay #print-preview-inner #preview-print-now {
+      padding-inline: 12px;
+      max-width: 47%;
+    }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="calm"]) :is(#print-preview-overlay.open,#preview-content .print-sheet) {
+    animation: unfold .28s var(--glide);
+  }
+}
+/* Section tracking must not shift the score after span geometry is measured. */
+#chart-container .section[class*="section-"] { border-left: 0 !important; }

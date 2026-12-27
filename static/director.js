@@ -103,12 +103,13 @@
     )
     .join("");
   async function go(v, id) {
-    if (!dialog.open) {
+    const opening = !dialog.open;
+    if (opening) {
       dialog.showModal();
       dialog.querySelector("header [data-action=close]").focus();
     }
     dialog.classList.remove("menu");
-    if (!data) await reload();
+    if (!data || opening || v === "Anchor") await reload();
     if (!data) return;
     view = v;
     editing = "";
@@ -118,6 +119,9 @@
     if (v === "Audit") audit = await request("/audit");
     render();
     page.scrollTop = 0;
+    const heading = page.querySelector("h1");
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
   }
   window.openDirector = (v, id) => go(v, id).catch((e) => tell(e.message));
   document.querySelector("#director-open").onclick = () => window.openDirector("This Week");
@@ -140,6 +144,10 @@
     nav
       .querySelectorAll("button")
       .forEach((b) => b.classList.toggle("selected", b.dataset.value === section));
+    nav.querySelectorAll("button").forEach(b => {
+      if (b.dataset.value === section) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
     const titles = {
       Anchors: "Song anchors",
       Map: "Library map",
@@ -168,7 +176,7 @@
     page.innerHTML =
       `<div class="folio">KAREN MUSIC &nbsp; / &nbsp; ${String(views.indexOf(section) + 1).padStart(2, "0")}</div><h1>${view === "Anchor" && byId(focusId) ? keep(name(byId(focusId))) : h(titles[view] || view)}</h1>` +
       surfaces[view]();
-    if (view === "Map") searchBoard();
+    if (view === "Map") searchBoard().catch(e => tell(e.message));
     if (view === "Studio" && desk === "Suno Lead Melody") brief();
     if (view === "Anchor" && byId(focusId)?.form.length) preview([{ id: focusId }]);
     window.refreshMusicLocale?.();
@@ -207,7 +215,7 @@
   ${s.form
     .map(
       (sec) =>
-        `<div class="measure-line"><b>${h(sec.name)}</b><span translate="no">${Array.from(
+        `<div class="measure-line"><b>${h(sec.name)}</b><span translate="no">${sec.events.filter(e => e.measure === 0).map(e => h(e.chord) + " &nbsp;|&nbsp; ").join("")}${Array.from(
           { length: sec.size },
           (_, i) =>
             sec.events
@@ -218,27 +226,45 @@
     )
     .join("")}
   <div class="controls">${patternButtons(s.patterns)}</div>
-  <h2>Letter printout</h2><div id="packet-host"></div>
+  <h2>Letter printout</h2><div id="packet-host">${s.form.length ? "" : no("No chart yet")}</div>
+  ${items("melodies").filter(x => +x.song === s.id).map(x => `<div class="asset">${h(x.section)} · ${link(x.url, "Suno Lead Melody")}</div>`).join("")}
   <h2>Sources</h2>${files(s)}${inventory(s.id)}
   <h2>Vector neighbors</h2><p>${data.model} · 256 dimensions · ${stamp(data.stamp)}</p>
   <details><summary>Vector entry</summary><code translate="no">${s.vector.join(" ")}</code></details>
   ${rows(s.neighbors.map(byId), (o) => o.patterns.filter((k) => s.patterns.includes(k)).length + " shared patterns")}`;
   }
   function files(s) {
-    const refs = [...(s.reference_media.videos || []), ...(s.reference_media.images || [])];
-    return (
-      [...s.file_metadata, ...refs]
-        .filter((f) => f && typeof f === "object")
-        .map((f) => {
-          const url = f.url || "",
-            file = f.filename || f.name || url;
-          const audio = /\.(mp3|wav|m4a|ogg|flac)$/i.test(file) || f.mime_type?.startsWith("audio/");
-          return `<div class="asset">${link(url, file)} <small>${h(f.kind || "Reference")} · ${h(f.role || "Song library")}${url ? "" : " · Reference only — file unavailable"}</small>
-    ${audio && url.startsWith("/api/songs/") ? `<audio controls preload="none" src="${h(url)}"></audio>` : ""}
-    ${/\.(png|jpe?g|webp)$/i.test(file) && url.startsWith("/api/songs/") ? button("photo", "Build the chart from this photo", url) : ""}</div>`;
-        })
-        .join("") || no("No attached files.")
-    );
+    const group = (records, kind) => (Array.isArray(records) ? records : [])
+      .filter(Boolean)
+      .map((f) => ({kind, ...(typeof f === "string" ? {url: f} : f)}));
+    const refs = [
+      ...group(s.file_metadata, "Reference"),
+      ...group(s.reference_media.videos, "Video"),
+      ...group(s.reference_media.images, "Image"),
+    ];
+    const sheets = [];
+    const list = refs.map((f) => {
+      const url = String(f.url || f.path || "");
+      const label = f.name || f.filename || f.original_filename || f.title || url || "Reference";
+      const file = f.stored_filename || f.original_filename || f.filename || url.split(/[?#]/)[0] || label;
+      const local = /^\/api\/songs\/\d+\/files\/[^/]+\/download$/.test(url);
+      const online = /^https?:\/\//i.test(url);
+      const audio = /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file) || f.mime_type?.startsWith("audio/");
+      const image = /\.(png|jpe?g|webp)$/i.test(file) || f.kind === "Image" || f.mime_type?.startsWith("image/");
+      const pdf = /\.pdf$/i.test(file) || f.mime_type === "application/pdf";
+      if (local && (image || pdf)) sheets.push({url, label});
+      return `<div class="asset">${link(url, label)}
+        <small>${h(f.kind || "Reference")} · ${f.role ? keep(f.role) : "Song library"}${local || online ? "" : " · Reference only — file unavailable"}</small>
+        ${audio && local ? `<audio controls preload="none" src="${h(url)}"></audio>` : ""}
+        ${image || pdf ? button(local ? "photo" : "original", pdf ? "Build the chart from this PDF" : "Build the chart from this photo", url) : ""}
+        </div>`;
+    }).join("");
+    const batch = sheets.length > 1 ? `<details><summary>Combine attached pages</summary>
+      <p>Choose pages in reading order. The configured vision provider will receive the selected files.</p>
+      <form data-form="attached">${sheets.map(({url, label}, i) =>
+        `<label>${keep(label)}<select name="page-${i}" data-url="${h(url)}"><option value="">Skip</option>${options(sheets.map((_, j) => String(j + 1)))}</select></label>`
+      ).join("")}<button>Build one draft</button></form></details>` : "";
+    return list ? list + batch : no("No attached files.");
   }
   function inventory(id) {
     return data.sources
@@ -246,7 +272,7 @@
       .map(
         (
           s,
-        ) => `<div class="asset">${s.local ? linkScan(s) : keep(s.name)} <small>Drive inventory · ${s.local ? "Local scan" : "File pending"} · ${s.song ? "Title match" : h(s.title || "Unmatched")}</small>
+        ) => `<div class="asset">${s.local ? linkScan(s) : keep(s.name)} <small>Drive inventory · ${s.local ? "Local scan" : "File pending"} · ${s.matched ? "Matched on save" : s.song ? "Title match" : h(s.title || "Unmatched")}</small>
   ${s.song ? button("song", name(byId(s.song)), s.song, "track") : ""}
   ${s.local ? button("photo", "Build the chart from this photo", "/api/director/scan/" + encodeURIComponent(s.name)) : ""}</div>`,
       )
@@ -472,7 +498,7 @@
    <select id="sunday" aria-label="Scheduled Sunday">${options(days, week)}</select>`
        : "No Sunday dates recorded. Add a performance date in the editor."
    }</section>
-   ${week && week < data.today ? '<p class="caution">Latest recorded Sunday — dates need updating</p>' : ""}
+   ${week && week < data.today ? '<p class="caution">${week === days.at(-1) ? "Latest recorded Sunday — dates need updating" : "Past Sunday"}</p>' : ""}
    <div class="controls">${week ? action("packet", "Instrument packet") + button("packet-short", "Packet without solos") : ""}
    ${unique(roster.map((a) => a.person))
      .map((n) => button("performer", "Print · " + n, n, "track"))
@@ -570,24 +596,38 @@
         ) +
         cards("hymns");
     if (desk === "Originals")
-      body = "<p>Church-written music · Agentic song generation is planned.</p>" + action("new", "New Song");
-    if (desk === "Import")
-      body = `<h3>Sheet music</h3><p>Select photos or PDF pages in order. The configured vision provider will receive them. Check the returned notation by ear before saving.</p>
+      body = "<p>Church-written music · Agentic song generation is planned, not built.</p>" + action("new", "New Song");
+    if (desk === "Import") {
+      const stages = ["Audio", "Chords", "Stems", "Chart draft", "Human review", "Reviewed"];
+      const jobs = items("jobs");
+      body = `<h3>Sheet music</h3>
+   <p>Select photos or PDF pages in order. The configured vision provider will receive them. Check the returned notation by ear before saving.</p>
    <form data-form="pages"><label>Pages in reading order<input name="pages" required type="file" accept="image/png,image/jpeg,image/webp,application/pdf" multiple></label><ol id="pages"></ol><button>Build the chart from this photo</button></form>
-   <h3>Internet import jobs</h3><p>Audio → chords → stems → chart draft → human review → library. Plumbing works, chord accuracy poor — review by ear required. Record the link and supply a permitted local audio file or stem. Job status never saves a song.</p>
-   ${form("jobs", input("Job name", "title", x.title) + input("Source URL", "url", x.url, "url") + `<label>Stage<select name="status">${options(["Audio", "Chords", "Stems", "Chart draft", "Human review", "Reviewed"], x.status)}</select></label>`)}
-   ${cards("jobs")}
-   <form data-form="audio"><label>Job<select name="job"><option value="">Local recording</option>${items(
-     "jobs",
-   )
-     .map((j) => `<option value="${h(j.id)}">${h(j.title)}</option>`)
+   <h3>Internet import jobs</h3>
+   <p>Audio → chords → stems → chart draft → human review → library.</p>
+   <p class="caution">plumbing works, chord accuracy poor — review by ear required</p>
+   <p>Record the source link and select a recording you have permission to use. Audio stays on this device. Job status never saves a song.</p>
+   ${form("jobs", input("Job name", "title", x.title) + input("Source URL", "url", x.url, "url") + `<label>Stage<select name="status">${options(stages, x.status)}</select></label>`)}
+   ${jobs.map((job) => `<article class="record">
+     <div>${link(job.url, job.title)}<small>${h(job.status)}</small>
+     ${job.song && byId(job.song) ? button("song", name(byId(job.song)), job.song, "track") : ""}
+     ${job.estimate ? `<small>Source file · ${keep(job.estimate.file)} · ${keep(job.estimate.meter)} · ${keep(job.estimate.bpm)} BPM</small>` : ""}</div>
+     <div class="controls">${job.estimate && !job.song ? button("resume-job", "Resume draft", job.id) : ""}
+     ${!job.song ? button("select-job", "Start a draft", job.id) : ""}${actions(job)}</div></article>`).join("") || no("No entries yet.")}
+   <form data-form="audio">
+   <label>Job<select name="job"><option value="">Local recording</option>${jobs.filter((j) => !j.song)
+     .map((j) => `<option translate="no" value="${h(j.id)}">${h(j.title)}</option>`)
      .join("")}</select></label>
    <label>Audio or isolated stem<input name="audio" type="file" accept="audio/*" required></label>
-   <label>Estimated BPM<input type="number" name="bpm" min="30" max="240" value="90" required></label>
+   <label>Meter<select name="meter" translate="no">${options(["4/4", "3/4", "6/8"])}</select></label>
+   <label>Beats per minute<input type="number" name="bpm" min="30" max="300" value="90" required></label>
+   <label>First beat (seconds)<input type="number" name="offset" min="0" max="600" step=".01" value="0" required></label>
    <label>Listening channel<select name="channel"><option value="mid">Center mix</option><option value="side">Stereo difference</option><option value="left">Left channel</option><option value="right">Right channel</option></select></label>
-   <p>Channel mixes can help isolate parts. They do not separate individual instruments.</p>
+   <p>One chord estimate per bar. For 6/8, count eighth notes. Check the first beat and tempo. Stems separate sustained sounds from attacks, not individual instruments.</p>
    <button>Build a listening draft</button></form>
+   ${stemPlayers()}
    ${button("legacy", "Review JSON, ChordPro or text")}`;
+    }
     return tabs("desk", desks, desk) + `<h2>${desk}</h2>` + body;
   }
   function brief() {
@@ -633,74 +673,20 @@
    <form data-form="ask"><input type="search" name="question" required aria-label="Question" placeholder="Ask about a date, key, artist’s title or progression"><button>Ask</button></form>
    <div class="controls">${["Which songs use the Axis Loop in D?", "What did we play on Father's Day?", "Which songs have no chart?"].map((q) => button("question", q, q)).join("")}</div><div id="answer" aria-live="polite"></div>`;
   }
-  function answer(question) {
+  async function answer(question) {
+    const target = $("#answer");
     $("[name=question]").value = question;
-    const q = question.toLowerCase().replace(/[’']/g, "");
-    const key = /\b(?:in|key(?: of)?)\s+([a-g](?:b|#)?)(?!\w)/.exec(q)?.[1];
-    const date = /\d{4}-\d\d-\d\d/.exec(q)?.[0];
-    const pat = Object.values(data.patterns).find((p) =>
-      q.includes(p.name.toLowerCase().replace(/^the /, "")),
-    );
-    let list = data.songs,
-      basis = [];
-    if (/fathers day/.test(q)) {
-      list = list.filter((s) =>
-        s.performed_dates.some(
-          (d) =>
-            sunday(d) &&
-            /-06-(1[5-9]|2[01])$/.test(d) &&
-            (!q.match(/\b20\d\d\b/) || q.includes(d.slice(0, 4))),
-        ),
-      );
-      basis.push("Recorded performances on the third Sunday in June");
-    }
-    if (key) {
-      list = list.filter((s) => s.current_key.toLowerCase() === key);
-      basis.push("Key " + key.toUpperCase());
-    }
-    if (date) {
-      list = list.filter((s) =>
-        /play|perform/.test(q) ? s.performed_dates.includes(date) : dates(s).includes(date),
-      );
-      basis.push(date);
-    }
-    if (pat) {
-      list = list.filter((s) => s.patterns.includes(pat.shape));
-      basis.push(pat.name);
-    }
-    if (/axis loop/.test(q) && !pat) list = [];
-    if (/no chart|without (a )?chart/.test(q)) {
-      list = list.filter((s) => !s.form.length);
-      basis.push("No chart yet");
-    }
-    if (!basis.length) {
-      const tokens = q
-        .split(/\W+/)
-        .filter(
-          (t) =>
-            t.length > 2 &&
-            ![
-              "the",
-              "what",
-              "find",
-              "with",
-              "show",
-              "which",
-              "songs",
-              "are",
-              "song",
-              "have",
-              "for",
-              "about",
-              "use",
-              "using",
-            ].includes(t),
-        );
-      list = list.filter((s) => tokens.length && tokens.every((t) => s.terms.toLowerCase().includes(t)));
-      basis.push("Matching library terms");
-    }
-    $("#answer").innerHTML = list.length
-      ? `<h2>${list.length} matching songs</h2><p>${h(basis.join(" · "))}</p>${rows(list, (s) => keep([s.current_key, ...s.performed_dates].join(" · ")))}`
+    const result = await request("/ask", { question });
+    if (!target.isConnected || $("[name=question]")?.value !== question) return;
+    const list = result.songs.map(byId).filter(Boolean);
+    const key = result.basis.some((b) => b.label === "Original key") ? "original_key" : "current_key";
+    const basis = result.basis
+      .map(({ label, value }) => `<span class="ask-basis">${h(label)}</span>${value ? " " + keep(value) : ""}`)
+      .join(" · ");
+    target.innerHTML = list.length
+      ? `<h2>${list.length} matching songs</h2><p>${basis}</p>${rows(list, (s) =>
+          keep([s[key], ...(result.dates[s.id] || [])].filter(Boolean).join(" · ")),
+        )}`
       : no("The library does not answer that question.");
   }
 
@@ -713,11 +699,69 @@
     await loadSong({ ...song, id: null });
     setImportReview(label + " · review by ear required");
     document.querySelector("#focus-trap").focus();
+    return true;
   }
-  async function photos(files) {
+  // The editor issues this only after successful, explicitly approved Save.
+  // These links live in the Director sidecar, never in a preexisting song.
+  window.addEventListener("import-reviewed", async ({detail: {id, context}}) => {
+    try {
+      if (context.job) {
+        const latest = (await request()).items.find((item) => item.kind === "jobs" && item.id === context.job);
+        if (!latest) throw Error("Import job no longer exists.");
+        await update("jobs", {...latest, song: id, status: "Reviewed"});
+      }
+      if (context.scan) await update("matches", {song: id, name: context.scan});
+      await reload();
+    } catch (error) {
+      showToast("Song saved. Source link failed. " + error.message, "error");
+    }
+  });
+
+  function combinePages(pages) {
+    const result = pages[0];
+    const chart = result.chart_json;
+    result.row_lead_json ??= result.rowleadjson || {};
+    for (const extra of pages.slice(1)) {
+      const sectionOffset = chart.sections.length;
+      const beatOffset = chart.sections.reduce((n, section) => n +
+        section.measures.reduce((count, m) => count + m.beats.length, 0), 0);
+      for (const [k, v] of Object.entries(extra.row_lead_json || extra.rowleadjson || {})) {
+        const [section, measure] = k.split(":");
+        result.row_lead_json[Number(section) + sectionOffset + ":" + measure] = v;
+      }
+      for (const key of ["onlySpans", "slurs"]) {
+        for (const span of extra.chart_json[key] || []) {
+          (chart[key] ??= []).push({
+            ...span,
+            startBeatIndex: beatOffset + span.startBeatIndex,
+            endBeatIndex: beatOffset + span.endBeatIndex,
+          });
+        }
+      }
+      for (const field of ["title", "title_karen", "category", "key", "current_key", "original_key", "style", "tempo", "instruments"]) {
+        if (!result[field] || (field === "title" && result[field] === "Imported Chord Chart"))
+          result[field] = extra[field] || result[field];
+      }
+      chart.sections.push(...extra.chart_json.sections);
+    }
+    return result;
+  }
+
+  async function readSheet(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw Error("Sheet unavailable. Choose the original on the Import desk.");
+    const blob = await response.blob();
+    const filename = decodeURIComponent(url.replace(/\/download$/, "").split("/").pop());
+    return new File([blob], filename, {type: blob.type});
+  }
+
+  async function photos(files, source) {
     if (!files.length) return;
+    const owner = page.firstElementChild;
     const pages = [];
+    const warnings = [];
     for (const [i, file] of files.entries()) {
+      if (!dialog.open || !owner.isConnected) return;
       tell(`Reading page ${i + 1} of ${files.length}…`);
       const body = new FormData();
       body.append("file", file);
@@ -725,98 +769,113 @@
       const doc = await res.json();
       if (!res.ok)
         throw Error(
-          res.status === 503
-            ? "Vision unavailable. Check the configured provider and key. " + String(doc.detail).slice(0, 150)
-            : doc.detail,
+          res.status === 503 && /^Configure /.test(doc.detail)
+            ? "No vision provider key configured. " + doc.detail
+            : "Page " + (i + 1) + " · " + String(doc.detail || "Vision unavailable.").slice(0, 200),
         );
-      if (!doc.chart_json?.sections?.length)
+      if (!doc.chart_json?.sections?.some((s) => s.measures?.length))
         throw Error("No sections found on page " + (i + 1) + ". No draft applied.");
+      if (i && doc.chart_json.beatsPerMeasure !== pages[0].chart_json.beatsPerMeasure)
+        warnings.push(`Page ${i+1} · Check the meter on every page.`);
+      for (const warning of doc.warnings || []) warnings.push(`Page ${i+1} · ${warning}`);
       pages.push(doc);
     }
-    const result = pages[0];
-    for (const extra of pages.slice(1)) {
-      const offset = result.chart_json.sections.length;
-      for (const [k, v] of Object.entries(extra.row_lead_json || {})) {
-        const [a, b] = k.split(":");
-        (result.row_lead_json ??= {})[Number(a) + offset + ":" + b] = v;
+    if (!dialog.open || !owner.isConnected) return;
+    const result = combinePages(pages);
+    const match = source && !source.title && !source.song;
+    result.importContext = match ? {scan: source.name} : null;
+    // Keep warnings out of editable song metadata and the printed output.
+    const label = ["Machine-read from a photo", pages.length + (pages.length === 1 ? " page" : " pages")];
+    if (match) label.push("Save to match this scan");
+    if (await draft(result, label.join(" · ")) && warnings.length) {
+      const details = document.createElement("details");
+      const heading = document.createElement("summary");
+      heading.textContent = "Review warnings · " + warnings.length;
+      const list = document.createElement("ol");
+      list.translate = false;
+      list.style.cssText = "max-height:23vh;overflow:auto;text-align:left;overflow-wrap:anywhere;";
+      for (const w of warnings) {
+        const item = document.createElement("li");
+        item.textContent = w;
+        list.append(item);
       }
-      result.chart_json.sections.push(...extra.chart_json.sections);
+      details.append(heading, list);
+      document.querySelector("#draft-notice").append(details);
     }
-    await draft(result, "Machine-read from a photo · " + pages.length + " pages");
   }
-  function prepareAudio(buffer, bpm, channel) {
-    const rate = buffer.sampleRate,
-      len = Math.round((rate * 240) / bpm),
-      source = buffer.getChannelData(0);
-    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : source;
-    if (buffer.numberOfChannels === 1 && channel === "side")
-      throw Error("Stereo difference requires a stereo recording.");
-    const notes = "C Db D Eb E F Gb G Ab A Bb B".split(" ");
-    const measures = [];
-    // Project short, windowed samples onto equal-tempered pitches. This is
-    // deliberately a coarse listening aid, not an automatic transcription.
-    for (let start = 0; start < source.length; start += len) {
-      const powers = Array(12).fill(0);
-      for (let midi = 36; midi < 84; midi++) {
-        const step = (2 * Math.PI * 440 * 2 ** ((midi - 69) / 12)) / rate;
-        const w = 2 * Math.cos(step);
-        for (let b = 0; b < 4; b++) {
-          let x = 0,
-            y = 0;
-          const at = start + Math.floor((len * b) / 4),
-            size = Math.min(4096, source.length - at);
-          for (let j = 0; j < size; j++) {
-            const l = source[at + j],
-              r = right[at + j];
-            const sample =
-              channel === "side"
-                ? (l - r) * 0.5
-                : channel === "left"
-                  ? l
-                  : channel === "right"
-                    ? r
-                    : (l + r) * 0.5;
-            const z = sample * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / size)) + w * x - y;
-            y = x;
-            x = z;
-          }
-          powers[midi % 12] += Math.sqrt(Math.max(0, x * x + y * y - w * x * y));
-        }
-      }
-      let best = 0,
-        chordState = {};
-      for (const [root, n] of notes.entries())
-        for (const minor of [true, false]) {
-          const score =
-            powers[root] + 0.85 * powers[(root + (minor ? 3 : 4)) % 12] + 0.75 * powers[(root + 7) % 12];
-          if (score > best) {
-            best = score;
-            chordState = { root: n[0], flat: n.endsWith("b"), minor };
-          }
-        }
-      measures.push({ beats: [{ chordState }, {}, {}, {}] });
-    }
-    return {
-      tempo: String(bpm),
-      chart_json: { beatsPerMeasure: 4, sections: [{ type: "Listening draft", measures }] },
-    };
+  let listening;
+  function stemPlayers() {
+    if (!listening) return "";
+    const {urls, file} = listening;
+    return `<h3>Stems · ${keep(file)}</h3><p>Available until another recording is analyzed or this page closes.</p>` +
+      urls.map((url, i) => `<div class="asset">${i ? "Percussive stem" : "Harmonic stem"}
+        <audio controls preload="metadata" src="${url}" aria-label="${i ? "Percussive stem" : "Harmonic stem"}"></audio>
+        <a download="${i ? "percussion" : "harmonic"}.wav" href="${url}">Download</a></div>`).join("");
   }
-  async function audioDraft(fd) {
-    const ctx = new AudioContext();
-    let audio;
-    try {
-      audio = await ctx.decodeAudioData(await fd.get("audio").arrayBuffer());
-    } finally {
-      await ctx.close();
-    }
+  async function estimateAudio(file, channel, offset, bpm, beats) {
+    // Decode at a low rate for local listening and bounded analysis memory.
+    const context = new OfflineAudioContext(2, 1, 11025);
+    const audio = await context.decodeAudioData(await file.arrayBuffer());
     if (audio.duration > 600) throw Error("Choose an excerpt up to ten minutes.");
-    const song = prepareAudio(audio, Number(fd.get("bpm")), fd.get("channel"));
-    const job = items("jobs").find((x) => x.id === fd.get("job"));
-    if (job) {
-      await request("/items/jobs", { ...job, status: "Human review" });
+    if (offset >= audio.duration) throw Error("The first beat must be inside the recording.");
+    if (audio.numberOfChannels === 1 && channel === "side")
+      throw Error("Stereo difference requires a stereo recording.");
+    const left = audio.getChannelData(0);
+    const right = audio.numberOfChannels > 1 ? audio.getChannelData(1) : left;
+    const rate = audio.sampleRate;
+    const start = Math.round(offset * rate);
+    const samples = new Float32Array(audio.length - start);
+    for (let i = start; i < left.length; i++) {
+      samples[i - start] = channel === "left" ? left[i] : channel === "right" ? right[i] :
+        (left[i] + (channel === "side" ? -right[i] : right[i])) / 2;
+    }
+    const worker = new Worker("/static/listening-worker.js");
+    try {
+      return await new Promise((resolve, reject) => {
+        worker.onmessage = (e) => resolve(e.data);
+        worker.onerror = () => reject(Error("The listening tool could not analyze this file."));
+        worker.postMessage({samples, rate, bpm, beats}, [samples.buffer]);
+      });
+    } finally {
+      worker.terminate();
+    }
+  }
+  async function openEstimate(estimate, job) {
+    const {symbols, bpm, meter} = estimate;
+    const beats = Number(meter[0]);
+    const measures = symbols.map((symbol) => {
+      const slots = Array.from({length: beats}, () => ({}));
+      if (symbol) slots[0].chordState = {
+        root: symbol[0], flat: symbol.includes("b"), minor: symbol.endsWith("m"),
+      };
+      return {beats: slots};
+    });
+    const applied = await draft({
+      importContext: job ? {job: job.id} : null,
+      tempo: String(bpm),
+      chart_json: { beatsPerMeasure: beats, sections: [{ type: "Listening draft", measures }] },
+    }, "Listening draft · " + meter + " · chord accuracy poor");
+    if (applied && job) {
+      await update("jobs", {...job, estimate, status: "Human review"});
       await reload();
     }
-    await draft(song, "Listening draft · 4/4 estimate · chord accuracy poor");
+  }
+  async function audioDraft(fd) {
+    const file = fd.get("audio"), bpm = Number(fd.get("bpm")), meter = fd.get("meter");
+    const channel = fd.get("channel"), offset = Number(fd.get("offset"));
+    const job = items("jobs").find((x) => x.id === fd.get("job"));
+    if (job?.estimate && !confirm("Replace this job’s previous listening estimate?")) return;
+    const form = $("[data-form=audio]");
+    const {symbols, stems} = await estimateAudio(file, channel, offset, bpm, Number(meter[0]));
+    if (!form.isConnected || !dialog.open) return;
+    if (!symbols.some(Boolean)) throw Error("No clear chord estimates. Try another recording or channel.");
+    listening?.urls.forEach((url) => URL.revokeObjectURL(url));
+    listening = {file: file.name, urls: stems.map((blob) => URL.createObjectURL(blob))};
+    const estimate = {file: file.name, symbols, bpm, meter, channel, offset};
+    if (job) await update("jobs", {...job, estimate, status: "Chart draft"});
+    if (!form.isConnected || !dialog.open) return;
+    await openEstimate(estimate, job);
+    if (dialog.open) await refresh();
   }
   async function refresh() {
     await reload();
@@ -855,7 +914,7 @@
   });
   function showPages() {
     $("#pages").innerHTML = ordered
-      .map((file, i) => `<li>${keep(file.name)} ${i ? button("move", "↑", i) : ""}</li>`)
+      .map((file, i) => `<li>${keep(file.name)} ${i ? button("move", "Move earlier", i) : ""}</li>`)
       .join("");
   }
   dialog.addEventListener("input", (e) => {
@@ -874,14 +933,24 @@
     if (submit) submit.disabled = true;
     tell("");
     try {
-      if (kind === "ask") return answer(fields.question);
+      if (kind === "ask") return await answer(fields.question);
       if (kind === "search") {
         search = fields.q;
         mode = fields.mode;
         spot = "";
         return await searchBoard();
       }
-      if (kind === "pages") return await photos(ordered);
+      if (kind === "attached") {
+        const pages = Array.from(f.querySelectorAll("select")).filter((el) => el.value)
+          .sort((a, b) => Number(a.value) - Number(b.value));
+        if (!pages.length) throw Error("Choose at least one page.");
+        if (new Set(pages.map((el) => el.value)).size !== pages.length)
+          throw Error("Each page needs a different number.");
+        const files = await Promise.all(pages.map((el) => readSheet(el.dataset.url)));
+        if (f.isConnected) return await photos(files);
+        return;
+      }
+      if (kind === "pages") return await photos(ordered.slice());
       if (kind === "audio") {
         tell("Analyzing locally…");
         return await audioDraft(fd);
@@ -897,6 +966,10 @@
         if (kind === "assignments") fields.date = week;
         if (kind === "melodies" && !/^https:\/\/([a-z0-9-]+\.)*suno\.(com|ai)\//i.test(fields.url))
           throw Error("Enter a Suno link.");
+        if (kind === "jobs" && editing) {
+          const {song, estimate} = entry();
+          Object.assign(fields, {song, estimate});
+        }
         if (editing) fields.id = editing;
         await update(kind, fields);
       }
@@ -914,6 +987,7 @@
         break;
       case "menu":
         dialog.classList.toggle("menu");
+        if (dialog.classList.contains("menu")) nav.querySelector(".selected")?.focus();
         break;
       case "go":
         return go(v);
@@ -945,8 +1019,7 @@
         $("[name=q]").value = "";
         return searchBoard();
       case "question":
-        answer(v);
-        break;
+        return answer(v);
       case "desk":
         desk = v;
         return go("Studio");
@@ -956,7 +1029,7 @@
       case "modify":
         editing = v;
         render();
-        page.querySelector("form")?.scrollIntoView({ block: "nearest" });
+        (desk === "Import" && view === "Studio" ? $("[data-form=jobs]") : page.querySelector("form"))?.scrollIntoView({ block: "nearest" });
         break;
       case "cancel":
         editing = "";
@@ -1003,27 +1076,37 @@
         );
       case "hymns":
         return preview(weeklyHymns());
+      case "select-job": {
+        const form = $("[data-form=audio]");
+        form.elements.job.value = v;
+        form.elements.audio.focus();
+        form.scrollIntoView({block: "center"});
+        break;
+      }
+      case "resume-job": {
+        const job = items("jobs").find((x) => x.id === v);
+        if (job?.estimate && !job.song) return openEstimate(job.estimate, job);
+        break;
+      }
       case "move":
         ordered.splice(+v - 1, 0, ...ordered.splice(+v, 1));
         showPages();
         break;
+      case "original": {
+        // A file path or external link is not an uploaded image. Do not read
+        // arbitrary URLs or send the library's metadata to a third party.
+        if (!confirm("This is a reference only. Select the original on this device to send it to the configured vision provider.")) return;
+        const original = document.createElement("input");
+        original.type = "file";
+        original.accept = "image/png,image/jpeg,image/webp,application/pdf";
+        original.onchange = () => photos([...original.files]).catch((e) => tell(e.message));
+        original.click();
+        break;
+      }
       case "photo": {
-        if (!confirm("Send this photo to the configured vision provider for a draft?")) return;
-        const r = await fetch(v);
-        if (!r.ok) throw Error("Photo unavailable. Choose the original on the Import desk.");
-        const blob = await r.blob();
-        return photos([
-          new File(
-            [blob],
-            decodeURIComponent(
-              v
-                .replace(/\/download$/, "")
-                .split("/")
-                .pop(),
-            ),
-            { type: blob.type },
-          ),
-        ]);
+        if (!confirm("Send this sheet to the configured vision provider for a draft?")) return;
+        const source = data.sources.find((s) => v === "/api/director/scan/" + encodeURIComponent(s.name));
+        return photos([await readSheet(v)], source);
       }
     }
   }
