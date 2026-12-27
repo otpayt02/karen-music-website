@@ -12,8 +12,22 @@
     cache = JSON.parse(localStorage.getItem("director-labels") || "{}");
   } catch {}
   const source = new WeakMap(),
-    dyn = new Set(),
+    dynamic = new Map(),
+    catalog = new Set(),
     engines = {};
+  // One policy for device-cached labels, compound labels, and changing counts.
+  // Never persist interpolated values such as dates, names or filenames.
+  const keyOf = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  const phraseRE = new RegExp(
+    "(?<![a-z])(?:" +
+      Array.from(words.keys())
+        .filter((s) => s.length > 1 && s.length < 96)
+        .sort((a, b) => b.length - a.length)
+        .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("|") +
+      ")(?![a-z])",
+    "gi",
+  );
   const chrome = document.getElementById("edition-tools");
   const label = document.createElement("span");
   label.id = "mt-flag";
@@ -49,104 +63,182 @@
   }
   picker(document.querySelector(".lang-picker-card"));
   picker(document.querySelector("#settings-panel"));
+  const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const ledgerRows = () =>
     vocab
       .map(
         (t) =>
-          `<tr><td>${t.en}</td><td>${t.ksw ? '<i lang="ksw">' + t.ksw + "</i><small>unapproved</small>" : "needs pair"}</td><td lang="th">${t.th}<small>MT · unreviewed</small></td><td lang="my">${t.my}<small>MT · unreviewed</small></td></tr>`,
+          `<tr><td>${escape(t.en)}</td><td>${t.ksw ? '<i lang="ksw">' + t.ksw + "</i><small>unapproved</small>" : "needs pair"}</td><td lang="th">${escape(t.th)}<small>MT · unreviewed</small></td><td lang="my">${escape(t.my)}<small>MT · unreviewed</small></td></tr>`,
       )
       .join("");
   window.musicLedger = () =>
-    `<div translate="no" id="ledger"><p>19 sourced pairs · koamerica.org · No human approvals. ${vocab.length} interface entries. Device translation depends on language availability. Missing labels remain in English.</p><div id="mode-slot"></div><input type="search" id="word-search" placeholder="Find a word" aria-label="Filter ledger"><table><thead><tr><th>English</th><th>S’gaw Karen</th><th>Thai</th><th>Burmese</th></tr></thead><tbody>${ledgerRows()}</tbody></table></div>`;
+    `<div translate="no" id="ledger"><p translate="yes">19 sourced pairs · koamerica.org · No human approvals. ${vocab.length} interface entries.</p><div id="mode-slot"></div><input type="search" id="word-search" translate="yes" placeholder="Find a word" aria-label="Filter ledger"><table><thead><tr><th>English</th><th>S’gaw Karen</th><th>Thai</th><th>Burmese</th></tr></thead><tbody>${ledgerRows()}</tbody></table></div>`;
   document.addEventListener("input", (e) => {
     if (e.target.id === "word-search")
       document
         .querySelectorAll("#ledger tbody tr")
         .forEach((r) => (r.hidden = !r.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   });
-  const skip =
-    '[translate=no],script,style,textarea,code,kbd,svg,pre,#lang-picker-overlay,#lang-toggle,#beat-keys,#print-batch,#translation-queue-list,.paper-key-value option:not([value=""]),.instrument-summary,.database-song-row,.song-item,.database-meta-grid strong,.database-file-item,#database-active-title,#database-active-meta,#database-notes-preview,#lyrics-title-english,#lyrics-title-karen,#lyrics-meta,.section,.beat,.lead-row,.lyrics-section-title-input,#karen-keyboard,.guide-grid dt,.audit-copy,.orbit,.track,.measure-line,.form-map,.change,.mt-picker,#atlas-status,.paper-footer,.record span';
+  // A screen reader label or placeholder is UI. An input's value, score, timing
+  // syllable or library result is never a source of machine translations.
+  const protectedText = [
+    "script", "style", "textarea", "code", "kbd", "svg", "pre", "datalist",
+    "#lang-picker-overlay", "#lang-toggle", "#beat-keys", "#print-batch", "#preview-content",
+    "#translation-queue-list", "#songKey option:not([value=''])", ".paper-key-value option:not([value=''])",
+    "#songTransposeTarget option:not([value='']):not([value='__ORIGINAL__'])",
+    ".database-song-title", ".database-song-snippet", ".song-item strong", ".database-meta-grid strong",
+    ".database-file-meta", ".database-file-name", ".database-file-link", "#database-active-title",
+    "#lyrics-title-english", "#lyrics-title-karen", ".lyrics-timing-row", ".lyrics-section-title-input",
+    ".section", ".beat", ".lead-row", "#karenKeyboard", "#karen-focus-preview",
+    ".guide-grid dt", ".audit-copy", ".track", ".mt-picker", ".paper-footer",
+    "#preview-font-select", "#preview-title-font-select", "#song-import-warnings", ".folio",
+    "#pages", "#ledger table", ".asset a", "#brief",
+  ].join(",");
+  const attributes = ["placeholder", "title", "aria-label", "alt"];
   function skipText(s) {
-    return !s || !/[a-z]{2}/i.test(s) || /[\u1000-\u109f\u0e00-\u0e7f]|https?:|[${}]/.test(s);
+    return !s || !/[a-z]{2}/i.test(s) || /[\u1000-\u109f\u0e00-\u0e7f]|https?:|[$\{\}]/.test(s);
   }
+  const remembered = (node, name = "text") => source.get(node)?.[name];
   function render(s) {
     if (mode === "en" || currentLang === "karen" || skipText(s)) return s;
-    const middle = s.trim(),
-      q = middle.toLowerCase(),
-      v = words.get(q) || cache[q];
-    if (v)
-      return s.replace(
-        middle,
-        mode
-          .split("+")
-          .map((k) => (k === "en" ? middle : v[k] || middle))
-          .join(" / "),
-      );
-    if (!s.includes(" ")) return s;
-    return s.replace(
-      /\b(?:songs|song|assignments|measures|sections|status|add|edit|piano|next|key|category|tempo|files|search|notes|performed|group|instruments|style|lyrics|print|chart|director|axis loop|the climbing cadence|the two-five home|the three-chord drive|the dominant loop)\b/gi,
-      (x) => (words.has(x.toLowerCase()) ? render(x) : x),
-    );
+    const middle = s.trim();
+    const key = keyOf(middle);
+    const term = words.get(key) || cache[key];
+    const translated = mode.split("+").map((lang) => {
+      if (lang === "en") return middle;
+      if (term?.[lang]) return term[lang];
+      // On devices without a language model, compose changing labels from
+      // known phrases. Numbers, chord symbols and key names are copied as-is.
+      return middle.replace(phraseRE, (part) => words.get(keyOf(part))?.[lang] || part);
+    });
+    return s.replace(middle, () => [...new Set(translated)].join(" / "));
   }
-  function paint(el, key) {
-    const old = source.get(el) || {},
-      value = key === "text" ? el.data : el.getAttribute(key);
-    if (value == null) return;
-    const base = old[key]?.result === value ? old[key].base : value;
-    if (skipText(base)) return;
-    const result = render(base);
-    if (base === result && base === value) return;
-    if (value !== result) {
-      if (key === "text") el.data = result;
-      else el.setAttribute(key, result);
+  window.translateUI = render;
+
+  // Some old controls build mixed text nodes instead of separate label/value
+  // nodes. Translate only their UI prefix, never the rest of the string.
+  function textFor(parent, text) {
+    if (parent.matches("#spot option,.orbit strong,[data-action=node],button[data-action=performer]")) {
+      const parts = text.split(" · ");
+      const type = parts.shift();
+      if (!parts.length) return text;
+      if (["Category", "Pattern", "Instrument"].includes(type)) return render(text);
+      return render(type) + " · " + parts.join(" · ");
     }
+    if (parent.matches("#database-notes-preview")) {
+      return document.querySelector("#karenText").value.trim() ? text : render(text);
+    }
+    if (parent.matches(".database-song-meta,#database-active-meta,.song-item small,#lyrics-meta")) {
+      // A metadata summary can include free-form style and title text, so
+      // replace only enumerated categories or the Key prefix, never the rest.
+      const values = Array.from(document.getElementById("songCategory").options, (o) => o.value).filter(Boolean);
+      return text.split(" / ").map((part) =>
+        values.includes(part) ? render(part) : part.replace(/^Key (?=[A-G][b#]?$)/, render("Key") + " "),
+      ).join(" / ");
+    }
+    if (parent.matches(".facts dd span[translate=no]")) {
+      const dt = parent.parentElement.previousElementSibling?.firstChild;
+      const name = remembered(dt)?.base || dt?.data;
+      return ["Category", "Where played", "Instruments"].includes(name) ? render(text) : text;
+    }
+    if (parent.matches(".record span[translate=no]")) {
+      // Only the seven initial task descriptions, not any other typed data.
+      const isSeed = /^(Connect Google Photos|Connect a hymnal source|Deploy Vercel|Wire XAir|Human review of Thai|Approve the S'gaw|Review imported-song)/.test(text);
+      return isSeed && words.has(keyOf(text)) ? render(text) : text;
+    }
+    return render(text);
+  }
+
+  function paint(el, key) {
+    const isText = key === "text";
+    const parent = isText ? el.parentElement : el;
+    const old = source.get(el) || {};
+    const value = isText ? el.data : el.getAttribute(key);
+    if (value == null || !parent) return;
+    const base = old[key]?.result === value ? old[key].base : value;
+    if (!/[A-Za-z]{2}/.test(base)) return;
+    const result = isText ? textFor(parent, base) : render(base);
+    if (base === result && base === value) return;
     old[key] = { base, result };
     source.set(el, old);
+    if (value !== result) {
+      if (isText) el.data = result;
+      else el.setAttribute(key, result);
+    }
+  }
+  function eligible(parent) {
+    if (parent.closest(protectedText)) return false;
+    if (parent.matches("option:not([value])")) return false;
+    if (parent.matches('#spot option,.orbit strong,.facts dd span[translate=no],.record span[translate=no],select[name=song] option[value=""]')) return true;
+    return parent.closest("[translate]")?.getAttribute("translate") !== "no";
   }
   function refresh(root = document.body) {
-    if (!root) return;
+    if (!root || !root.isConnected) return;
     const slot = document.getElementById("mode-slot");
     if (slot && !slot.children.length) picker(slot);
     if (mode === "en" && !document.body.hasAttribute("data-mt")) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = walker.nextNode())) {
-      const parent = n.parentElement;
-      if (!parent || parent.closest(skip) || !n.data.trim()) continue;
-      if (parent.tagName === "OPTION" && !parent.hasAttribute("value")) continue;
-      paint(n, "text");
+    if (root.nodeType === Node.TEXT_NODE) {
+      if (root.parentElement && eligible(root.parentElement)) paint(root, "text");
+      return;
     }
-    root.querySelectorAll("[placeholder],[title],[aria-label]").forEach((el) => {
-      if (el.closest("[translate=no],#print-batch,#beat-keys,.section,.database-song-row,.song-item")) return;
-      for (const attr of ["placeholder", "title", "aria-label"]) paint(el, attr);
+    if (!(root instanceof Element) || root.closest("#ledger table")) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (n.nodeType === Node.ELEMENT_NODE) {
+          if (n.matches("#ledger table,#print-batch,#preview-content,script,style")) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_SKIP;
+        }
+        return (remembered(n) || /[a-z]{2}/i.test(n.data)) && eligible(n.parentElement)
+          ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
     });
+    let n;
+    while ((n = walker.nextNode())) paint(n, "text");
+    for (const el of [root, ...root.querySelectorAll("[placeholder],[title],[aria-label],[alt]")]) {
+      if (el.closest("#print-batch,#preview-content,#beat-keys,.database-song-row,.song-item,.mt-picker,[translate=no]") && !el.matches("[translate=yes]")) continue;
+      for (const attr of attributes) if (el.hasAttribute(attr)) paint(el, attr);
+    }
   }
   window.refreshMusicLocale = () => refresh();
+
+  // Browser translation is an optional on-device supplement to the packaged
+  // vocabulary. The only inputs are English UI catalog entries, never arbitrary
+  // DOM or database strings. Late additions can opt in via data-ui-label.
   async function acquire(lang) {
     if (!("Translator" in window)) return;
     try {
       const opts = { sourceLanguage: "en", targetLanguage: lang };
       if ((await Translator.availability(opts)) === "unavailable") return;
-      const engine = (engines[lang] ??= await Translator.create(opts));
-      // The source catalog is UI-only, never read values from song fields.
-      for (const s of uniqueLabels()) {
-        const q = s.toLowerCase();
+      const engine = await (engines[lang] ??= Translator.create(opts));
+      for (const s of catalog) {
+        const q = keyOf(s);
         if (mode === "en") break;
-        if (words.has(q) || cache[q]?.[lang] || dyn.has(q + lang)) continue;
-        dyn.add(q + lang);
-        const translated = await engine.translate(s);
-        (cache[q] ??= {})[lang] = translated;
+        if (skipText(s) || words.has(q) || cache[q]?.[lang] || dynamic.has(q + lang)) continue;
+        dynamic.set(q + lang, true);
+        try {
+          const translated = await engine.translate(s);
+          if (typeof translated === "string" && translated !== s) {
+            (cache[q] ??= {})[lang] = translated;
+            localStorage.setItem("director-labels", JSON.stringify(cache));
+          }
+        } finally {
+          dynamic.delete(q + lang);
+        }
       }
-      localStorage.setItem("director-labels", JSON.stringify(cache));
       refresh();
     } catch {
-      /* The packaged glossary is still available offline. */
+      delete engines[lang];
     }
   }
-  function uniqueLabels() {
-    return Array.from(
-      new Set(Object.values(TRANSLATIONS.english).filter((s) => typeof s === "string" && !skipText(s))),
-    );
+  function updateCatalog() {
+    const previous = catalog.size;
+    for (const value of Object.values(TRANSLATIONS.english)) {
+      if (typeof value === "string" && !skipText(value)) catalog.add(value);
+    }
+    document.querySelectorAll("[data-ui-label]").forEach((el) => catalog.add(el.dataset.uiLabel));
+    if (catalog.size > previous || !engines[mode]) {
+      mode.split("+").filter((k) => k !== "en").forEach(acquire);
+    }
   }
   function apply(value) {
     mode = value;
@@ -158,32 +250,41 @@
     }
     refresh();
     if (mode === "en") delete document.body.dataset.mt;
-    else
-      mode
-        .split("+")
-        .filter((k) => k !== "en")
-        .forEach(acquire);
+    else updateCatalog();
   }
-  document.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.target.closest(".mt-picker")) e.stopImmediatePropagation();
-    },
-    true,
-  );
-  document.addEventListener(
-    "click",
-    (e) => {
-      if (e.target.closest("#lang-btn-english,#lang-btn-karen,#lang-toggle")) apply("en");
-    },
-    true,
-  );
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest(".mt-picker")) e.stopImmediatePropagation();
+    else if (e.key === "Enter" && e.target.closest("#lang-picker-overlay")) apply("en");
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#lang-btn-english,#lang-btn-karen,#lang-toggle")) apply("en");
+  }, true);
+
+  // Repaint only newly rendered controls. A beat edit must never traverse a
+  // thousand ledger rows, or bounce an observer through its own text updates.
+  const pending = new Set();
   let frame = 0;
-  const observer = new MutationObserver(() => {
-    if (mode === "en" || frame) return;
+  const observer = new MutationObserver((changes) => {
+    if (mode === "en") return;
+    for (const change of changes) {
+      if (change.type === "childList") {
+        for (const node of change.addedNodes) pending.add(node);
+      } else {
+        const attr = change.attributeName || "text";
+        const value = attr === "text" ? change.target.data : change.target.getAttribute(attr);
+        if (remembered(change.target, attr)?.result !== value) pending.add(change.target);
+      }
+    }
+    if (!pending.size || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      refresh();
+      let newLabel = false;
+      for (const el of pending) {
+        refresh(el);
+        if (el.nodeType === Node.ELEMENT_NODE && (el.hasAttribute("data-ui-label") || el.querySelector("[data-ui-label]"))) newLabel = true;
+      }
+      pending.clear();
+      if (newLabel) updateCatalog();
     });
   });
   observer.observe(document.body, {
@@ -191,7 +292,7 @@
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["placeholder", "title"],
+    attributeFilter: [...attributes, "data-ui-label"],
   });
   apply(mode);
 })();

@@ -10,3 +10,5 @@
 - director.py owns analysis, the allowlisted scan inventory under chart_hand/Youth and director.sqlite3. Static PDFs, recordings, private captures and cloud credentials are not added to the branch.
 - tests/handwriting contains OFL Latin subsets from Fontsource Patrick Hand, Kalam and Caveat for the import accuracy fixtures. Tools prefer existing Windows typefaces when installed.
 - Screens are named by stage, view and viewport. Print images use a physical Letter render. The first audit paragraph describes the pre-edit baseline.
+
+- static/listening-worker.js performs local listening estimates and approximate harmonic/percussive separation. static/locale.css styles language modes. pytest.ini sets the local import path for backend tests.

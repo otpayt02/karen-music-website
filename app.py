@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+from urllib.parse import quote
+from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -302,8 +304,11 @@ def normalize_legacy_payload(payload: dict[str, Any]) -> dict[str, Any]:
             reference_media = {}
     # Fold the editor's top-level reference URL fields into reference_media
     # videos so they persist in the existing metadata column.
-    videos = [v for v in (reference_media.get("videos") or []) if isinstance(v, dict) and v.get("url")]
-    known_kinds = {str(v.get("kind") or v.get("type") or "") for v in videos}
+    videos = [
+        v for v in (reference_media.get("videos") or [])
+        if (isinstance(v, dict) and v.get("url")) or (isinstance(v, str) and v.strip())
+    ]
+    known_kinds = {str(v.get("kind") or v.get("type") or "") for v in videos if isinstance(v, dict)}
     for field, kind in (("youtubeUrl", "youtube"), ("facebookUrl", "facebook"), ("performanceUrl", "performance")):
         url = str(payload.get(field) or "").strip()
         if url and kind not in known_kinds:
@@ -369,6 +374,16 @@ def save_song(song_id: int | None, payload: dict[str, Any]) -> dict[str, Any]:
     raw_payload = dict(payload)
     payload = normalize_legacy_payload(payload)
     conn = db()
+    # The legacy editor omits tags and non-editor metadata in its payload.
+    if song_id is not None:
+        previous = conn.execute("SELECT tags_json, metadata_json FROM songs WHERE id = ?", (song_id,)).fetchone()
+        if previous:
+            if "tags_json" not in raw_payload:
+                payload["tags_json"] = parse_json(previous["tags_json"], [])
+            payload["metadata_json"] = {
+                **parse_json(previous["metadata_json"], {}),
+                **payload["metadata_json"],
+            }
     now = utc_now()
     chart_json = json.dumps(payload.get("chart_json") or {}, ensure_ascii=False)
     lyrics_json = json.dumps(payload.get("lyrics_json") or [], ensure_ascii=False)
@@ -554,18 +569,29 @@ async def add_song_file(
 ) -> dict[str, Any]:
     song_dir = ATTACHMENT_DIR / f"song_{song_id}"
     song_dir.mkdir(parents=True, exist_ok=True)
-    stored_name = Path(file.filename).name
-    target = song_dir / stored_name
-    target.write_bytes(await file.read())
+    original = Path((file.filename or "").replace("\\", "/")).name
+    if not original or original in {".", ".."}:
+        raise HTTPException(400, "Choose a named file.")
+    api_song(song_id)
+    content = await file.read()
+    stored_name = original
+    # Exclusive creation keeps references to older uploads byte-for-byte intact.
+    while True:
+        try:
+            with (song_dir / stored_name).open("xb") as output:
+                output.write(content)
+            break
+        except FileExistsError:
+            stored_name = f"{uuid4().hex}-{original}"
     attachment = {
-        "id": f"file-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+        "id": f"file-{uuid4().hex}",
         "name": name.strip() or file.filename,
         "filename": file.filename,
         "kind": kind.strip() or "Reference",
         "role": role.strip(),
         "notes": notes.strip(),
         "stored_filename": stored_name,
-        "url": f"/api/songs/{song_id}/files/{stored_name}/download",
+        "url": f"/api/songs/{song_id}/files/{quote(stored_name)}/download",
         "mime_type": file.content_type or "",
         "uploaded": True,
     }
@@ -577,6 +603,7 @@ async def add_song_file(
         conn.execute("UPDATE songs SET metadata_json = ?, updated_at = ? WHERE id = ?", (json.dumps(metadata, ensure_ascii=False), utc_now(), song_id))
         conn.commit()
     conn.close()
+    notify_director()
     return {"success": True, "files": [attachment]}
 
 
@@ -594,6 +621,7 @@ def delete_song_file(song_id: int, file_id: str) -> dict[str, Any]:
     conn.execute("UPDATE songs SET metadata_json = ?, updated_at = ? WHERE id = ?", (json.dumps(metadata, ensure_ascii=False), utc_now(), song_id))
     conn.commit()
     conn.close()
+    notify_director()
     return {"success": True, "files": kept}
 
 

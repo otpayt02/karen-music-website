@@ -10899,6 +10899,7 @@
       }
     </style>
     <link rel="stylesheet" href="/static/edition.css">
+    <link rel="stylesheet" href="/static/locale.css">
 </head>
   <body>
     <!-- ============================================================
@@ -10975,6 +10976,7 @@
             <div class="wizard-field-group">
               <label class="wizard-label" id="wq-label-key">Key</label>
               <select class="wizard-input wizard-scroll-select" id="wq-songKey">
+                <option value="" disabled selected>Key</option>
                 <option value="C">C</option>
                 <option value="Db">Db</option>
                 <option value="D">D</option>
@@ -11047,13 +11049,14 @@
           </div>
         </div>
         <div class="wizard-actions">
+          <button type="button" class="wizard-btn-secondary" onclick="skipWizard()">Skip →</button>
           <button class="wizard-btn-primary" onclick="commitQuickWizard()">
             Continue ↵
           </button>
         </div>
         <div class="wizard-mode-hint">
           <span id="wq-mode-hint-text">Prefer step-by-step?</span>
-          <span class="wizard-mode-link" id="wq-mode-link" onclick="switchWizardMode('guided')">Switch to Guided</span>
+          <button type="button" class="wizard-mode-link" id="wq-mode-link" onclick="switchWizardMode('guided')">Switch to Guided</button>
         </div>
       </div>
 
@@ -11076,12 +11079,16 @@
             <div class="wizard-step-question" id="ws-q-0">What is this song called?</div>
             <input class="wizard-input wizard-input-big" id="wg-songTitle"
               type="text" placeholder="Song title…" autocomplete="off">
+            <input class="wizard-input wizard-input-big" id="wg-songTitleKaren" type="text" placeholder="Karen title" aria-label="Karen title" data-karen-keyboard="true" autocomplete="off" dir="ltr">
           </div>
 
           <!-- Step 1: Key + Tempo -->
           <div class="wizard-step-panel" id="ws-panel-1" style="display:none;">
             <div class="wizard-step-emoji">🎼</div>
             <div class="wizard-step-question" id="ws-q-1">Key and tempo?</div>
+            <select class="wizard-input" id="wg-timeSignature" aria-label="Time signature">
+              <option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option>
+            </select>
             <div style="display:flex;gap:12px;">
               <input class="wizard-input wizard-input-big" id="wg-songKey"
                 style="flex:1;" type="text" placeholder="Key (e.g. G)" autocomplete="off">
@@ -11140,7 +11147,7 @@
 
         <div class="wizard-mode-hint">
           Want all fields at once?
-          <span class="wizard-mode-link" onclick="switchWizardMode('quick')">Switch to Quick</span>
+          <button type="button" class="wizard-mode-link" onclick="switchWizardMode('quick')">Switch to Quick</button>
         </div>
       </div>
 
@@ -11401,9 +11408,22 @@
       <!-- Action Buttons -->
       <div class="action-grid">
         <button id="btn-new" onclick="newSong()">New</button>
+        <button type="button" id="btn-setup" onclick="newSong({ wizard: true })">New Song wizard</button>
         <button id="btn-save" onclick="saveSong()">Save</button>
         <button id="btn-import" type="button" onclick="openSongImport()">Import</button>
         <input id="song-import-file" type="file" accept=".json,.png,.jpg,.jpeg,.webp,.pdf,.cho,.chordpro,.crd,.pro,.txt,application/json,image/png,image/jpeg,image/webp,application/pdf,text/plain" hidden>
+        <button id="btn-print" onclick="printInstrumentPackets()">Print</button>
+        <button id="btn-export" onclick="exportDb()">Export</button>
+      </div>
+
+      <!-- Song Database List -->
+      <div style="margin-top:14px;">
+        <h3 id="song-db-title" style="font-size:0.95em;">Song Database</h3>
+        <div id="songList"></div>
+      </div>
+
+    </div><!-- /sidebar -->
+
         <div id="song-import-overlay" class="modal-overlay" style="display:none;">
           <div class="modal song-import-modal" role="dialog" aria-label="Import a song">
             <h2>Import a song</h2>
@@ -11434,17 +11454,7 @@
             </div>
           </div>
         </div>
-        <button id="btn-print" onclick="printInstrumentPackets()">Print</button>
-        <button id="btn-export" onclick="exportDb()">Export</button>
-      </div>
 
-      <!-- Song Database List -->
-      <div style="margin-top:14px;">
-        <h3 id="song-db-title" style="font-size:0.95em;">Song Database</h3>
-        <div id="songList"></div>
-      </div>
-
-    </div><!-- /sidebar -->
 
     <!-- ============================================================
         MAIN EDITOR AREA
@@ -12821,7 +12831,13 @@
       function fillLinksTextarea(id, values) {
         const el = document.getElementById(id);
         if (!el) return;
-        el.value = Array.isArray(values) ? values.join("\n") : "";
+        el.value = Array.isArray(values) ? values.map(v => typeof v === "string" ? v : v?.url || "").join("\n") : "";
+      }
+
+      // Preserve kind and other structured reference fields on an unrelated chart edit.
+      function readMediaLinks(id, previous = []) {
+        const byUrl = new Map(previous.filter(x => x?.url).map(x => [x.url, x]));
+        return parseLinksTextarea(document.getElementById(id)?.value).map(url => byUrl.get(url) || url);
       }
 
       function renderPerformedDatesList() {
@@ -12857,8 +12873,8 @@
         state.createdDate = document.getElementById("songDateCreated")?.value || "";
         state.nextPerformanceDate = document.getElementById("songNextPerformance")?.value || "";
         state.referenceMedia = {
-          videos: parseLinksTextarea(document.getElementById("songVideoLinks")?.value),
-          images: parseLinksTextarea(document.getElementById("songImageLinks")?.value),
+          videos: readMediaLinks("songVideoLinks", state.referenceMedia?.videos),
+          images: readMediaLinks("songImageLinks", state.referenceMedia?.images),
           info: String(document.getElementById("songReferenceInfo")?.value || "").trim()
         };
       }
@@ -13042,7 +13058,7 @@
           const value = document.createElement("span");
           value.className = control.className.replace("paper-meta-control", "paper-meta-print-value");
           value.textContent = control.tagName === "SELECT"
-            ? (control.selectedOptions[0]?.textContent || control.value)
+            ? (control.value && (control.selectedOptions[0]?.textContent || control.value))
             : (control.value || "");
           control.replaceWith(value);
         });
@@ -18116,7 +18132,7 @@
         // ── print ──
         if (e.ctrlKey && e.key === "p") {
           e.preventDefault();
-          printInstrumentPackets();
+          window.PrintPreview.openPreview();
           return;
         }
 
@@ -18144,6 +18160,8 @@
         // ── panic: Escape clears pending states ──
         if (e.key === "Escape") {
           e.preventDefault();
+          state.slurStart = null;
+          state.onlyStart = null;
           state.pendingBass     = false;
           state.pendingTriangle = false;
           state.pendingSup = false;
@@ -19235,7 +19253,13 @@
           d.append(strong, document.createElement("br"), small);
           d.onclick = () => loadSong(s.id);
           d.tabIndex = 0;
-          d.onkeydown = e => { if (e.key === "Enter") d.click(); };
+          d.setAttribute("role", "button");
+          d.onkeydown = e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              d.click();
+            }
+          };
           const line = document.createElement("div");
           line.className = "song-pair";
           line.append(d, anchorButton(s.id));
@@ -19260,6 +19284,7 @@
           : (chartPayload && typeof chartPayload === "object" ? chartPayload : {});
 
         state.id               = s.id;
+        state.importContext    = s.id ? null : s.importContext || null;
         state.originalKey      = normalizeKeyToFlat(s.original_key || s.key || "");
         state.currentKey       = normalizeKeyToFlat(s.current_key || s.key || "");
         state.createdDate      = s.created_date || "";
@@ -19313,7 +19338,7 @@
         document.getElementById("songCategory").value   = s.category   || "";
         document.getElementById("songKey").value        = state.currentKey || normalizeKeyToFlat(s.key || "") || "";
         document.getElementById("songStyle").value      = s.style      || "";
-        setTempoValue("songTempo", s.tempo || 120, { render: false });
+        setTempoValue("songTempo", s.tempo || "", { render: false });
         document.getElementById("karenText").value      = s.notes      || "";
         ["instr-sidebar","instr-wq","instr-wg"].forEach(id => setInstrChecks(id, s.instruments || ""));
         syncMetadataInputsFromState();
@@ -19469,6 +19494,10 @@
         if (!state.id && result.id) state.id = result.id;
         setImportReview("");
         window.dispatchEvent(new CustomEvent("score-saved", {detail: state.id}));
+        if (state.importContext) {
+          window.dispatchEvent(new CustomEvent("import-reviewed", {detail: {id: state.id, context: state.importContext}}));
+          state.importContext = null;
+        }
         if (!opts.skipReload) {
           loadSongs(document.getElementById("database-search")?.value.trim() || "");
         }
@@ -19489,7 +19518,8 @@
         return result;
       }
 
-      function newSong() {
+      function newSong({ wizard = wizardMode === "guided" } = {}) {
+        state.importContext = null;
         setImportReview("");
         state.id = null;
         state.originalKey = "";
@@ -19536,22 +19566,24 @@
         updateTransposeTargetSelectDefault();
 
         // clear wizard inputs
-        ["wq-songTitle","wq-songKey","wq-songTempo","wq-songStyle","wq-songInstruments",
+        ["wq-songTitle","wq-songTitleKaren","wg-songTitleKaren","wq-songKey","wq-songTempo","wq-songStyle","wq-songInstruments",
         "wg-songTitle","wg-songKey","wg-songTempo","wg-songStyle","wg-songInstruments"]
           .forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = "";
           });
+        document.getElementById("wq-timeSignature").value = "4";
+        document.getElementById("wg-timeSignature").value = "4";
         const cats = ["wq-songCategory","wg-songCategory"];
         cats.forEach(id => {
           const el = document.getElementById(id);
           if (el) el.value = "";
         });
 
-        const wizard = document.getElementById("wizard-overlay");
-        if (wizard) {
-          wizard.classList.remove("dismissing");
-          wizard.style.display = "none";
+        const wizardPanel = document.getElementById("wizard-overlay");
+        if (wizardPanel) {
+          wizardPanel.classList.remove("dismissing");
+          wizardPanel.style.display = "none";
         }
         const sectionModal = document.getElementById("modal-overlay");
         if (sectionModal) {
@@ -19562,12 +19594,24 @@
         saveState();
         renderChart();
         lastAutosaveFingerprint = getDraftFingerprint();
+        if (wizard) {
+          openWizard();
+          return;
+        }
         showToast("Blank song ready — press Enter to add a section", "success");
         focusEditor();
       }
 
       let pendingImportResult = null;
       let songImportCriteriaLoaded = false;
+
+      document.getElementById("song-import-overlay").addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeSongImport();
+          focusEditor();
+        }
+      });
 
       async function openSongImport() {
         const overlay = document.getElementById("song-import-overlay");
@@ -19578,6 +19622,7 @@
         }
         overlay.style.display = "flex";
         overlay.classList.add("open");
+        document.getElementById("song-import-choose")?.focus({preventScroll:true});
         if (!songImportCriteriaLoaded) {
           songImportCriteriaLoaded = true;
           try {
@@ -19657,7 +19702,7 @@
           const endpoint = isJson ? "/api/import/json" : isCode ? "/api/import/code" : "/api/import/vision";
           const response = await fetch(endpoint, { method: "POST", body: form });
           const result = await response.json();
-          if (!response.ok) throw new Error(result.error || "Import failed");
+          if (!response.ok) throw new Error(result.detail || result.error || "Import failed");
 
           showSongImportReview(result);
         } catch (error) {
@@ -22275,7 +22320,8 @@
       // ── commit Quick wizard ──────────────────────────────────────
       function commitQuickWizard() {
         _applyWizardValues({
-          title:       document.getElementById("wq-songTitle").value.trim(),
+          title:       document.getElementById("wq-songTitle").value,
+          titleKaren:  document.getElementById("wq-songTitleKaren").value,
           key:         document.getElementById("wq-songKey").value.trim(),
           tempo:       document.getElementById("wq-songTempo").value.trim(),
           category:    document.getElementById("wq-songCategory").value,
@@ -22312,6 +22358,7 @@
         if (wizardStep < WIZARD_TOTAL_STEPS - 1) {
           // animate out current panel
           const current = document.getElementById("ws-panel-" + wizardStep);
+          if (current?.style.animation.includes("stepSlideOut")) return;
           if (current) {
             current.style.animation = "stepSlideOut 0.22s ease forwards";
             setTimeout(() => {
@@ -22331,6 +22378,7 @@
       function wizardBack() {
         if (wizardStep > 0) {
           const current = document.getElementById("ws-panel-" + wizardStep);
+          if (current?.style.animation.includes("stepSlideOut")) return;
           if (current) {
             current.style.animation = "stepSlideOut 0.22s ease forwards";
             setTimeout(() => {
@@ -22386,7 +22434,9 @@
         ).map(btn => btn.dataset.value || "").filter(Boolean).join(", ");
 
         _applyWizardValues({
-          title: document.getElementById("wg-songTitle").value.trim(),
+          title: document.getElementById("wg-songTitle").value,
+          titleKaren: document.getElementById("wg-songTitleKaren").value,
+          beatsPerMeasure: Number(document.getElementById("wg-timeSignature").value),
           key: document.getElementById("wg-songKey").value.trim(),
           tempo: document.getElementById("wg-songTempo").value.trim(),
           category: document.getElementById("wg-songCategory").value,
@@ -22398,6 +22448,7 @@
       }
       // ── apply wizard values to the sidebar fields + state ───────
       function _applyWizardValues(vals) {
+        if (vals.titleKaren) document.getElementById("songTitleKaren").value = vals.titleKaren;
         if (vals.title)       document.getElementById("songTitle").value       = vals.title;
         if (vals.key) {
           const normalized = normalizeKeyToFlat(vals.key);
@@ -22462,7 +22513,10 @@
           const guidedVisible = document.getElementById("wizard-guided").style.display !== "none";
           const quickVisible  = document.getElementById("wizard-quick").style.display  !== "none";
 
-          if (guidedVisible && (e.key === "Enter" || e.key === "Tab")) {
+          if (e.target.closest("button")) return;
+          const lastField = e.target.closest(".wizard-step-panel")?.querySelectorAll("input:not([type=hidden]),select");
+          const advance = e.key === "Tab" && !e.shiftKey && lastField?.[lastField.length - 1] === e.target;
+          if (guidedVisible && (e.key === "Enter" || advance)) {
             e.preventDefault();
             wizardNext();
             return;
@@ -22748,7 +22802,7 @@ function setupTempoWheels() {
       });
       input.addEventListener('change', () => {
         const parsed = parseInt(input.value, 10);
-        setTempoValue(inputId, Number.isFinite(parsed) ? parsed : 120, { render: true });
+        setTempoValue(inputId, Number.isFinite(parsed) ? parsed : "", { render: true });
       });
       input.addEventListener('wheel', (ev) => {
         ev.preventDefault();
@@ -22765,7 +22819,7 @@ function setupTempoWheels() {
     }
 
     const existing = parseInt(input.value, 10);
-    setTempoValue(inputId, Number.isFinite(existing) ? existing : 120, { render: false });
+    setTempoValue(inputId, Number.isFinite(existing) ? existing : "", { render: false });
   });
 }
 
@@ -22778,8 +22832,9 @@ function clampTempo(value) {
 function setTempoValue(inputId, value, opts = {}) {
   const input = document.getElementById(inputId);
   if (!input) return;
-  const tempo = clampTempo(value);
-  input.value = String(tempo);
+  const blank = value === "" || value == null;
+  const tempo = blank ? 120 : clampTempo(value);
+  input.value = blank ? "" : String(tempo);
 
   document
     .querySelectorAll(`.tempo-slider[data-target="${inputId}"]`)

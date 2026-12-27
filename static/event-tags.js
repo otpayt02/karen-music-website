@@ -58,7 +58,7 @@
      Finds section header elements, reads their label, and:
      1. Sets data-section on the parent block
      2. Adds section-{slug} class to parent block
-     3. Injects a colour-coded .section-tag pill beside the label
+     3. Keeps the existing section heading as the only label
   ---------------------------------------------------------- */
   function tagSectionBlocks() {
     const headerSelectors = [
@@ -69,10 +69,10 @@
       '[data-role="section-header"]',
     ];
 
-    const headers = document.querySelectorAll(headerSelectors.join(','));
+    const headers = document.querySelector('#chart-container').querySelectorAll(headerSelectors.join(','));
 
     headers.forEach(header => {
-      const rawLabel = (header.dataset.section || header.textContent || '').trim();
+      const rawLabel = (header.dataset.section || header.querySelector('.section-title-en')?.textContent || header.textContent.replace(/×/g, '') || '').trim();
       const slug = slugify(rawLabel);
       if (!slug) return;
 
@@ -98,29 +98,7 @@
         }
       }
 
-      // Inject tag pill if not already present
-      if (!header.querySelector('.section-tag')) {
-        const tag = document.createElement('span');
-        tag.className = `section-tag tag-${slug.replace('-', '')} tag-${slug}`;
-        tag.dataset.section = slug;
-        tag.textContent = rawLabel;
-        tag.style.cssText = [
-          `background:${hexToAlpha(SECTION_COLORS[slug] || '#888', 0.15)}`,
-          `color:${SECTION_COLORS[slug] || '#555'}`,
-          `border:1px solid ${hexToAlpha(SECTION_COLORS[slug] || '#888', 0.35)}`,
-        ].join(';');
-        // Insert at beginning of header
-        header.insertBefore(tag, header.firstChild);
-      }
     });
-  }
-
-  /* Simple hex → rgba helper */
-  function hexToAlpha(hex, alpha) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r},${g},${b},${alpha})`;
   }
 
   /* ----------------------------------------------------------
@@ -130,6 +108,7 @@
   ---------------------------------------------------------- */
   let trackerEl = null;
   let trackerTimeout = null;
+  let observer;
 
   function buildTracker() {
     if (document.getElementById('section-position-tracker')) {
@@ -169,17 +148,18 @@
       threshold: 0,
     };
 
-    const observer = new IntersectionObserver((entries) => {
+    observer?.disconnect();
+    observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
         const header = entry.target;
-        const rawLabel = (header.dataset.section || header.textContent || '').trim();
+        const rawLabel = (header.dataset.section || header.querySelector('.section-title-en')?.textContent || header.textContent.replace(/×/g, '') || '').trim();
         const slug = slugify(rawLabel);
         if (slug) showTracker(slug, rawLabel);
       });
     }, observerOptions);
 
-    const sectionHeaders = document.querySelectorAll(
+    const sectionHeaders = document.querySelector('#chart-container').querySelectorAll(
       '.chart-section-header, .section-header, .section-label, [data-role="section-header"]'
     );
     sectionHeaders.forEach(el => observer.observe(el));
