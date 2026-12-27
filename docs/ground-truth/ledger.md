@@ -45,3 +45,5 @@
 - 2026-12-27T05:37 UTC · Resumed verification. Python suite passed 36 tests with isolated data. The database checksum and all 22 chart file checksums match the original baseline. Full browser suite started with a disposable data directory.
 
 - 2026-12-27T05:42 UTC · Full browser run found one slur alignment failure, 60 passed. The section tracker added a border after geometry was measured. Removed that score shift and both focused slur tests passed. Started a full rerun. Node unit tests passed 2/2.
+
+- 2026-12-27T05:46 UTC · Full isolated Chromium rerun passed 61/61 after the slur correction. Node unit suite passed 2/2 and Python passed 36/36. Original songs.db and every chart_code file match the baseline.
